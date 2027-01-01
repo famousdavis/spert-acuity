@@ -120,9 +120,13 @@ html { background: var(--sf-page); }
   .sf-heading { white-space: normal; }
   .app-asking .sf-nav, .app-asking .sf-footer { display: none; }
   .app-asking .sf-main { padding-top: 8px; }
-  .app-asking .sf-headrow { min-height: 32px; }
+  .app-asking .sf-headrow { min-height: 24px; }
   .app-asking .sf-heading { font-size: 18px; line-height: 24px; }
+  /* With a phone's keyboard up, a question of ordinary length, both boxes and Next fit in the 367 px left of 667. When
+     they do not fit, the margin has the browser scroll far enough for Next to show with the box. */
   .ask { margin-top: 4px; }
+  .ask-words { font-size: 16px; line-height: 22px; }
+  .ask-box input { scroll-margin-bottom: 150px; }
   .ask fieldset { margin-top: 8px; }
 
   .sf-footer a, .sf-footer .sf-link { display: inline-block; margin-block: 4px; padding-block: 4px; }
