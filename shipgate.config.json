@@ -1,0 +1,24 @@
+{
+  "repo": "spert-acuity",
+
+  "_versionConstant": "Deliberately absent. Nothing displays a version yet. Whatever does so later derives it, so that there is no second copy to go stale.",
+
+  "changelog": {
+    "file": "CHANGELOG.md",
+    "headingPattern": "^## v(\\d+\\.\\d+\\.\\d+)\\s*\\("
+  },
+
+  "claudeMdVersionPatterns": [],
+
+  "gitBaseBranch": "main",
+
+  "commands": [
+    { "name": "lint", "run": "npm run lint" },
+    { "name": "test", "run": "npm test" },
+    {
+      "name": "build (tsc -b && vite build)",
+      "run": "npm run build",
+      "_note": "Typechecks the tests as well: tsconfig.app.json includes everything under src."
+    }
+  ]
+}
