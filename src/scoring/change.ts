@@ -9,7 +9,8 @@ const QUESTIONS = 20;
 
 /**
  * The fewest hits that may be called a change. With 6, someone who has not changed is told
- * "improved" at most 4% of the time; with 5, nearly 8%. A trial with real people may move it.
+ * "improved" about 4% of the time at worst; with 5, nearly 8%. A trial with real people may
+ * move it.
  */
 const CLEAR_CHANGE_HITS = 6;
 
