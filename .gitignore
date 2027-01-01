@@ -3,6 +3,18 @@ node_modules/
 
 # Build output
 dist/
+*.tsbuildinfo
+.vercel
+
+# Test output. Stryker's sandbox and reports hold copies of the source.
+/coverage
+/.stryker-tmp
+/reports
+
+# Vite writes these beside its config and leaves them behind if it is killed.
+# They end in .mjs, so the header guard would read one as a source file.
+vite.config.*.timestamp-*
+vitest.config.*.timestamp-*
 
 # Editor
 .vscode/
@@ -22,21 +34,19 @@ AGENTS.md
 MEMORY_*.md
 
 # Environment
-.env
-.env.local
-.env.*.local
+.env*
 
 # Logs
 *.log
 npm-debug.log*
 
 # Planning documents, briefs, hand-overs and critiques never go into git.
-# Every root-level .md is denied, then the ones that belong to the product are
+# Every .md is denied, at any depth, then the ones that belong to the product are
 # allowed by name. An allowlist is complete by construction; a list of filename
 # patterns to deny is not.
-# `.gitignore` has no effect on a file that is already tracked.
-# Derive the allowlist, never recall it:   git ls-files ':(glob)*.md'
-/*.md
+# `.gitignore` has no effect on a file that is already tracked, so
+# src/__tests__/tracked-files.test.ts checks what is tracked.
+*.md
 !/README.md
 !/CHANGELOG.md
 !/ARCHITECTURE.md
