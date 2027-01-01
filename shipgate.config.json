@@ -1,11 +1,18 @@
 {
   "repo": "spert-acuity",
 
-  "_versionConstant": "Deliberately absent. Nothing displays a version yet. Whatever does so later derives it, so that there is no second copy to go stale.",
+  "_versionConstant": "Deliberately absent. The footer, the About page and the changelog page show a version, and all three read CHANGELOG[0].version from src/components/shell/changelogData.ts. There is no second copy to go stale: version-surfaces.test.tsx holds the three to it, and the extra surface below holds it to package.json.",
 
   "changelog": {
     "file": "CHANGELOG.md",
-    "headingPattern": "^## v(\\d+\\.\\d+\\.\\d+)\\s*\\("
+    "headingPattern": "^## v(\\d+\\.\\d+\\.\\d+)\\s*\\(",
+    "extraSurfaces": [
+      {
+        "file": "src/components/shell/changelogData.ts",
+        "match": "firstVersion",
+        "note": "Its first entry is the version the app shows."
+      }
+    ]
   },
 
   "claudeMdVersionPatterns": [],
