@@ -165,9 +165,10 @@ function item([scale, spanLowest, spanHighest, trueValue, lower, upper]: Row) {
   return { question: { scale, spanLowest, spanHighest, trueValue }, range: { lower, upper } };
 }
 
-/** Equal to 12 figures, or both infinite. */
+/** Equal to 12 figures, or both infinite. A margin around infinity would let anything through. */
 function expectSame(actual: number, expected: number) {
-  const same = actual === expected || Math.abs(actual - expected) <= 1e-12 * Math.max(1, Math.abs(expected));
+  const margin = Number.isFinite(expected) ? 1e-12 * Math.max(1, Math.abs(expected)) : 0;
+  const same = actual === expected || Math.abs(actual - expected) <= margin;
   expect(same, `expected ${expected}, got ${actual}`).toBe(true);
 }
 

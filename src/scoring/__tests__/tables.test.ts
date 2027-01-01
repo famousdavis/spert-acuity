@@ -34,6 +34,11 @@ describe('whole tables', () => {
     });
   });
 
+  it('rounds the score to the nearest whole number, and a half upward', () => {
+    // 2.5 (which plain decimals make slightly less), 73.33 and 88.57.
+    expect([acuityScore(5, 16), acuityScore(2, 3), acuityScore(6, 7)]).toEqual([3, 73, 89]);
+  });
+
   it('agrees with whole-number arithmetic on every verdict from 1 to 100 questions', () => {
     const seen: Record<string, number> = { 'too narrow': 0, 'too wide': 0, 'no verdict': 0 };
     for (let n = 1; n <= 100; n += 1) {
