@@ -27,8 +27,8 @@ const SHARED = new Map<string, string>([
   ['src/styles/spert-frame.css', "the suite's frame, identical in every app that has it"],
 ]);
 
-/** Floor, so that an empty list cannot pass: about 90% of the 57 files in scope. */
-const MIN_FILES = 51;
+/** Floor, so that an empty list cannot pass: about 90% of the 88 files in scope. */
+const MIN_FILES = 79;
 
 /** The parts of the repository that hold source files today. */
 const CLAUSES = ['index.html', 'public', 'root-config', 'scripts', 'src-code', 'src-css', 'workflows'];

@@ -6,12 +6,12 @@ import type { ReactNode } from 'react';
 
 /**
  * The page's one `h1`. Render it as a direct child of `main`: a capped screen narrows every child of `main` but
- * this row.
+ * this row. It can take the focus, because the app puts it there when the screen changes; the Tab key passes it by.
  */
-export default function HeadingRow({ children }: { children: ReactNode }) {
+export default function HeadingRow({ children, describedBy }: { children: ReactNode; describedBy?: string }) {
   return (
     <div className="sf-headrow" data-sf="headrow">
-      <h1 className="sf-heading" data-sf="heading">
+      <h1 className="sf-heading" data-sf="heading" tabIndex={-1} aria-describedby={describedBy}>
         {children}
       </h1>
     </div>

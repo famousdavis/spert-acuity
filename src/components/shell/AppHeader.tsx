@@ -33,7 +33,7 @@ export default function AppHeader({ onHome }: { onHome: () => void }) {
           </span>
         </a>
         <p className="sf-tagline" data-sf="tagline">
-          See how well you judge uncertainty, and get better at it
+          See how well you judge uncertainty, then get better at it
         </p>
         <div className="sf-utils" data-sf="utils">
           <ThemeToggle />

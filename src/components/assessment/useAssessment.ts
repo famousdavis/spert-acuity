@@ -1,0 +1,172 @@
+// Copyright (C) 2027 William W. Davis, MSPM, PMP. All rights reserved.
+// Licensed under the GNU General Public License v3.0.
+// See LICENSE file in the project root for full license text.
+
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
+
+import { takeCodeFromAddress, writeCode } from '../../assessment/code';
+import { deal } from '../../assessment/deal';
+import { ROUND_SIZE, type Pool, type PoolQuestion, type QuestionSource } from '../../assessment/questions';
+import { carryOnAt, dealKey, fitsPool, newRecord, today, type AcuityRecord } from '../../assessment/record';
+import type { Store } from '../../assessment/store';
+
+/** Where a person is in the assessment. It is held in memory: after a reload the app opens on the home screen. */
+export type Step =
+  | { at: 'home'; restored?: boolean }
+  | { at: 'before the first question' }
+  /** `deal` says whose questions these are. If another tab replaces or clears the record, the step ends. */
+  | { at: 'question'; index: number; deal: string }
+  | { at: 'after the last question'; deal: string }
+  | { at: 'result' }
+  | { at: 'restore'; code: string };
+
+const HOME: Step = { at: 'home' };
+
+/**
+ * The step between the last answer and the result. Activities that come before any result belong here, and the true
+ * values are asked for only after them. There are none yet, so it leads straight to the result.
+ */
+const beforeTheResult = (): Step => ({ at: 'result' });
+
+/** The step that can really be shown: a record may have been finished, replaced or cleared in another tab. */
+function stillOpen(step: Step, record: AcuityRecord | null): Step {
+  if (step.at === 'question' || step.at === 'after the last question') {
+    return record && record.baseline.finished === null && dealKey(record) === step.deal ? step : HOME;
+  }
+  return step.at === 'result' && !record?.baseline.finished ? HOME : step;
+}
+
+export type Loading = 'loading' | 'failed' | null;
+
+/** The questions, asked for once and only when they are needed. */
+function useQuestions(source: QuestionSource) {
+  const [pool, setPool] = useState<Pool | null>(null);
+  const [loading, setLoading] = useState<Loading>(null);
+
+  async function load(): Promise<Pool | null> {
+    if (pool) return pool;
+    setLoading('loading');
+    try {
+      const loaded = await source.questions();
+      setPool(loaded);
+      setLoading(null);
+      return loaded;
+    } catch {
+      setLoading('failed');
+      return null;
+    }
+  }
+  return { pool, loading, load, forgetFailure: () => setLoading(null) };
+}
+
+/** The flow of the assessment: what is kept, where the person is, and everything a button can do about it. */
+export function useAssessment(source: QuestionSource, store: Store, onStep: () => void) {
+  const kept = useSyncExternalStore(store.subscribe, store.get);
+  const [wanted, setWanted] = useState<Step>(HOME);
+  const { pool, loading, load, forgetFailure } = useQuestions(source);
+  const { record, typing } = kept;
+  const step = stillOpen(wanted, record);
+  const moves = useRef(0);
+
+  function go(next: Step): void {
+    moves.current += 1;
+    forgetFailure();
+    setWanted(next);
+    onStep();
+  }
+
+  const misfit = pool !== null && record !== null && !fitsPool(record, pool);
+  useEffect(() => {
+    if (misfit) store.setAside();
+  }, [misfit, store]);
+
+  useLayoutEffect(() => {
+    // A link can be opened in a tab that already shows the app. The page then stays, and only the address changes.
+    const look = () => {
+      const code = takeCodeFromAddress();
+      if (code === null) return;
+      setWanted({ at: 'restore', code });
+      onStep();
+    };
+    look();
+    window.addEventListener('hashchange', look);
+    return () => window.removeEventListener('hashchange', look);
+  }, [onStep]);
+
+  /** Goes to the first open question of a record, or to the end if none is open. */
+  function carryOn(from: AcuityRecord): void {
+    const index = carryOnAt(from, store.get().typing);
+    const key = dealKey(from);
+    go(index < ROUND_SIZE ? { at: 'question', index, deal: key } : { at: 'after the last question', deal: key });
+    void load();
+  }
+
+  return {
+    kept,
+    step,
+    questions: misfit || !pool ? null : pool.questions,
+    loading,
+    load,
+    goHome: () => go(HOME),
+    start: () => go({ at: 'before the first question' }),
+    openRestore: () => go({ at: 'restore', code: '' }),
+    seeResult: () => {
+      go(beforeTheResult());
+      void load();
+    },
+
+    async begin(): Promise<void> {
+      const before = moves.current;
+      const loaded = await load();
+      // Someone who has gone elsewhere while the questions loaded has not begun.
+      if (!loaded || moves.current !== before) return;
+      store.begin(newRecord(loaded.name, deal(loaded.questions), today()));
+      const now = store.get().record;
+      if (now && now.baseline.finished === null) carryOn(now);
+      else go(HOME);
+    },
+
+    carryOn: () => record && carryOn(record),
+
+    type: (id: string, low: string, high: string) => record && store.type(dealKey(record), id, low, high),
+
+    answer(question: PoolQuestion, lower: number, upper: number): void {
+      if (step.at !== 'question') return;
+      const { index, deal: key } = step;
+      if (!store.answer(key, { question: question.id, version: question.version, lower, upper })) return;
+      go(index + 1 < ROUND_SIZE ? { at: 'question', index: index + 1, deal: key } : { at: 'after the last question', deal: key });
+    },
+
+    back(): void {
+      if (step.at === 'question') go({ ...step, index: step.index - 1 });
+      if (step.at === 'after the last question') go({ at: 'question', index: ROUND_SIZE - 1, deal: step.deal });
+    },
+
+    finish(): void {
+      if (step.at !== 'after the last question') return;
+      if (store.finish(step.deal, today())) {
+        go(beforeTheResult());
+        void load();
+      }
+    },
+
+    /** Whether restoring this would take answers away that are in this browser now. */
+    wouldReplace(restored: AcuityRecord): boolean {
+      const { record: here, typing: typed } = store.refresh();
+      if (!here || writeCode(here) === writeCode(restored)) return false;
+      return here.baseline.answers.length > 0 || Object.keys(typed).length > 0;
+    },
+
+    /** Puts a record read from a code in the place of what is here. */
+    restore(restored: AcuityRecord): void {
+      // The same answers again change nothing, and leave what is half typed alone.
+      const here = store.refresh().record;
+      if (!here || writeCode(here) !== writeCode(restored)) store.replace(restored);
+      go({ at: 'home', restored: true });
+    },
+
+    typing,
+  };
+}
+
+export type Assessment = ReturnType<typeof useAssessment>;

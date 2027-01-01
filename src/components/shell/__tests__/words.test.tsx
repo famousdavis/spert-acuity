@@ -3,11 +3,11 @@
 // See LICENSE file in the project root for full license text.
 
 import { cleanup, render } from '@testing-library/react';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
+import App from '../../../App';
 import AboutPage from '../AboutPage';
 import AppFooter from '../AppFooter';
-import HomePage from '../HomePage';
 
 /**
  * The words the owner approved, typed here in full. If one of these fails, the screen is wrong, not the test:
@@ -16,10 +16,11 @@ import HomePage from '../HomePage';
 const text = (el: Element | null | undefined) => (el?.textContent ?? '').replace(/\s+/g, ' ').trim();
 const noop = () => {};
 
+beforeEach(() => localStorage.clear());
 afterEach(cleanup);
 
 describe('the home screen', () => {
-  const home = () => render(<HomePage />).container;
+  const home = () => render(<App />).container.querySelector('main')!;
 
   it('has its heading and welcome', () => {
     const el = home();
@@ -40,10 +41,11 @@ describe('the home screen', () => {
     expect(steps.map((li) => text(li.querySelector('strong')))).toEqual(['Baseline.', 'Awareness.', 'Mastery.']);
   });
 
-  it('says the Baseline is not ready where its button will go, and has no button', () => {
+  it('has one button under the steps, and a quiet way to restore', () => {
     const el = home();
-    expect(text(el.querySelector('.sf-empty-actions'))).toBe('The Baseline is not ready yet.');
-    expect(el.querySelectorAll('button, a')).toHaveLength(0);
+    expect(text(el.querySelector('.sf-empty-actions'))).toBe('Start the Baseline');
+    expect(text(el.querySelector('.home-restore'))).toBe('Have a code? Restore your answers');
+    expect([...el.querySelectorAll('button, a')].map(text)).toEqual(['Start the Baseline', 'Restore your answers']);
   });
 });
 
@@ -97,7 +99,7 @@ describe('the About page', () => {
   it('says only what is true today about where answers go', () => {
     expect(sections()[4]?.words).toEqual([
       'SPERT® Acuity keeps your answers in this browser, on this device, and sends them to no server.',
-      "Clearing this site's data deletes your answers.",
+      "Clearing this site's data deletes your answers. Save your code when the app offers it: the code holds your answers, and brings them back in this browser or another one.",
     ]);
   });
 

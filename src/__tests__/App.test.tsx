@@ -17,6 +17,7 @@ const open = (name: keyof typeof SCREENS) => fireEvent.click(SCREENS[name]());
 const heading = () => screen.getByRole('heading', { level: 1 }).textContent;
 
 beforeEach(() => {
+  localStorage.clear();
   render(<App />);
 });
 afterEach(cleanup);
@@ -53,7 +54,7 @@ describe('the screens', () => {
   it.each(names)('%s shows none of the words that wait for a later release', (name) => {
     open(name);
     const text = document.body.textContent ?? '';
-    for (const withheld of [/Start the Baseline/, /asks a server/, /by number/, /part of that request/, /your code/i, /Settings/, /Sign in/]) {
+    for (const withheld of [/Baseline is not ready/, /ask(s|ing)? a server/, /by number/, /part of that request/, /Settings/, /Sign in/]) {
       expect(text).not.toMatch(withheld);
     }
   });
@@ -93,7 +94,7 @@ describe('the frame', () => {
 
   it('says in the header what the app is for', () => {
     expect(document.querySelector('.sf-tagline')?.textContent).toBe(
-      'See how well you judge uncertainty, and get better at it',
+      'See how well you judge uncertainty, then get better at it',
     );
   });
 

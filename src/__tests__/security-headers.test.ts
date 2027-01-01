@@ -18,6 +18,8 @@ const HEADERS = {
   'X-Frame-Options': 'DENY',
   'Referrer-Policy': 'strict-origin-when-cross-origin',
   'Permissions-Policy': 'camera=(), microphone=(), geolocation=()',
+  // The app is being built: no search engine lists it until the first class.
+  'X-Robots-Tag': 'noindex, nofollow',
   'Content-Security-Policy': expect.any(String) as string,
 };
 
@@ -45,7 +47,7 @@ describe('the security headers', () => {
     expect(vercel.headers.map(({ source }) => source)).toEqual(['/(.*)']);
   });
 
-  it('are these six, each once, with these values', () => {
+  it('are these seven, each once, with these values', () => {
     expect(sent).toHaveLength(Object.keys(HEADERS).length);
     expect(Object.fromEntries(sent.map(({ key, value }) => [key, value]))).toEqual(HEADERS);
   });
