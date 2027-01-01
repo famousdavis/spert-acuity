@@ -1,0 +1,42 @@
+# Dependencies
+node_modules/
+
+# Build output
+dist/
+
+# Editor
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Claude
+.claude/
+CLAUDE.md
+AGENTS.md
+MEMORY_*.md
+
+# Environment
+.env
+.env.local
+.env.*.local
+
+# Logs
+*.log
+npm-debug.log*
+
+# Planning documents, briefs, hand-overs and critiques never go into git.
+# Every root-level .md is denied, then the ones that belong to the product are
+# allowed by name. An allowlist is complete by construction; a list of filename
+# patterns to deny is not.
+# `.gitignore` has no effect on a file that is already tracked.
+# Derive the allowlist, never recall it:   git ls-files ':(glob)*.md'
+/*.md
+!/README.md
+!/CHANGELOG.md
+!/ARCHITECTURE.md
