@@ -101,7 +101,7 @@ export function createStore() {
     const unreadable = before.unreadable ? read(RECORD_KEY) : null;
     if (unreadable !== null) stored = write(ASIDE_KEY, unreadable);
     if (stored && (record !== before.record || before.refused)) stored = write(RECORD_KEY, JSON.stringify(record));
-    if (stored && (typing !== before.typing || before.refused)) stored = write(TYPING_KEY, JSON.stringify(typing));
+    if (stored) stored = write(TYPING_KEY, JSON.stringify(typing));
     show({ record, typing, refused: !stored, unreadable: false });
   }
 
