@@ -101,7 +101,7 @@ describe('keeping', () => {
     store.type(key, record.baseline.questions[0]!, '1', '');
     const other = recordWith(20, random);
     store.replace(other);
-    expect(createStore().get()).toMatchObject({ record: other, typing: {} });
+    expect(createStore().get()).toEqual({ record: other, typing: {}, refused: false, unreadable: false });
   });
 });
 
@@ -144,7 +144,8 @@ describe('two tabs', () => {
     expect(b.answer(dealKey(open), { question: last, version: 1, lower: 7, upper: 8 })).toBe(false);
     expect(b.finish(dealKey(open), '2027-02-14')).toBe(false);
     expect(localStorage.getItem(RECORD_KEY)).toBe(final);
-    expect(b.get()).toMatchObject({ typing: {}, record: { baseline: { finished: '2027-01-14' } } });
+    expect(b.get().typing).toEqual({});
+    expect(b.get().record?.baseline.finished).toBe('2027-01-14');
   });
 
   it('do not mix two deals after one of them restored another record', () => {
@@ -155,7 +156,7 @@ describe('two tabs', () => {
     expect(a.answer(key, answer(record, 0))).toBe(false);
     a.type(key, record.baseline.questions[0]!, '1', '');
     expect(stored()).toEqual(other);
-    expect(a.get()).toMatchObject({ record: other, typing: {} });
+    expect(a.get()).toEqual({ record: other, typing: {}, refused: false, unreadable: false });
   });
 
   it('both start over when the data is cleared, and neither writes it back', () => {
@@ -292,6 +293,6 @@ describe('a stored record that cannot be read', () => {
   it('drops typing that cannot be read, and keeps the record', () => {
     tab().begin(record);
     localStorage.setItem(TYPING_KEY, '{"broken');
-    expect(createStore().get()).toMatchObject({ record, typing: {} });
+    expect(createStore().get()).toEqual({ record, typing: {}, refused: false, unreadable: false });
   });
 });
