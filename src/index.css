@@ -55,7 +55,8 @@ html { background: var(--sf-page); }
    overrides an sf- rule, apart from the chip above, and nothing in it may reach 853 px. The title must stay bold and
    above 18.66 px: below that, its 3 : 1 is not enough. */
 @media (max-width: 852.98px) {
-  :root { --sf-gutter: 16px; }
+  /* The menu row is 1 px taller, so that Help Center, which stops above the rule, is 44 px to the touch. */
+  :root { --sf-gutter: 16px; --sf-nav-h: 45px; }
 
   .sf-bar-row { gap: 8px; }
   .sf-brand { gap: 10px; min-height: 44px; }
@@ -66,7 +67,7 @@ html { background: var(--sf-page); }
   .sf-empty { padding: 24px 16px; }
   .sf-empty-text, .home-steps, .home-status, .changelog { font-size: 16px; line-height: 24px; }
 
-  .sf-footer a, .sf-footer .sf-link { display: inline-block; padding-block: 6px; }
+  .sf-footer a, .sf-footer .sf-link { display: inline-block; margin-block: 4px; padding-block: 4px; }
 
   @media (max-width: 429.98px) {
     .sf-title { font-size: 20px; line-height: 28px; }
