@@ -2,4 +2,80 @@
    Licensed under the GNU General Public License v3.0.
    See LICENSE file in the project root for full license text. */
 
-@import "tailwindcss";
+/* Tailwind reads the app's own code for class names and nothing else: a word in a test or in the changelog would
+   otherwise add a rule to the published stylesheet. */
+@import "tailwindcss" source(none);
+
+/* The suite's frame, copied byte for byte and pinned by a test. Never edit the copy. Unlayered on purpose: its rules
+   beat any Tailwind utility on the same element. */
+@import "./styles/spert-frame.css";
+
+@source "./**/*.{ts,tsx}";
+@source not "./**/__tests__/**";
+
+/* The title's two ramps, from the rose #e11d74, on the page grounds #ffffff and #101828. Every point of each is at
+   least 3 : 1, and only just, so a change to an end or a ground needs a new measurement
+   (AppHeader.title-gradient.test.ts). The rose belongs to the title and the favicon and to nothing else. */
+:root {
+  --app-grad-light: linear-gradient(to right in oklab, #f85c92, #b6005a);
+  --app-grad-dark: linear-gradient(to right in oklab, #ff6a9c, #c50062);
+}
+
+/* The ground shows before the app has drawn anything, so it has to follow the theme from the first paint. */
+html { background: var(--sf-page); }
+
+/* The chip that says "Local only" and does nothing: as wide as its words, no hand, no change on hover. */
+.local-only { min-width: 0; cursor: default; }
+.local-only:hover { background: var(--sf-page); }
+
+.home-steps { list-style: decimal; padding-left: 24px; font: 400 14px/20px var(--sf-font); color: var(--sf-text); }
+.home-steps li + li { margin-top: 8px; }
+.home-steps strong { font-weight: 600; color: var(--sf-heading); }
+.home-status { font: 500 14px/20px var(--sf-font); color: var(--sf-heading); }
+
+.changelog { margin-top: 16px; font: 400 14px/20px var(--sf-font); color: var(--sf-text); }
+.changelog section { margin-top: 24px; padding-top: 24px; border-top: 1px solid var(--sf-border); }
+.changelog h2 { margin-bottom: 8px; font: 600 18px/28px var(--sf-font); color: var(--sf-heading); }
+.changelog h3 { margin: 16px 0 4px; font-weight: 600; color: var(--sf-heading); }
+.changelog ul { list-style: disc; padding-left: 24px; }
+.changelog li + li { margin-top: 4px; }
+.changelog strong { font-weight: 600; }
+.changelog-quiet { font-size: 14px; font-weight: 400; color: var(--sf-text-muted); }
+
+.crash { min-height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  padding: 32px; text-align: center; background: var(--sf-page); color: var(--sf-text-muted);
+  font: 400 14px/20px var(--sf-font); }
+.crash h1 { font: 600 20px/28px var(--sf-font); color: var(--sf-heading); }
+.crash p { margin-top: 8px; max-width: 448px; }
+.crash button { margin-top: 24px; min-height: 44px; padding: 0 16px; border-radius: 6px; font-weight: 500; cursor: pointer;
+  background: var(--sf-accent); color: var(--sf-on-accent); }
+.crash button:focus-visible { outline: 2px solid var(--sf-focus); outline-offset: 2px; }
+
+/* The narrow layout: this app's approved exception to the frame, which stops at 853 px. It is the only place that
+   overrides an sf- rule, apart from the chip above, and nothing in it may reach 853 px. The title must stay bold and
+   above 18.66 px: below that, its 3 : 1 is not enough. */
+@media (max-width: 852.98px) {
+  :root { --sf-gutter: 16px; }
+
+  .sf-bar-row { gap: 8px; }
+  .sf-brand { gap: 10px; min-height: 44px; }
+  .sf-tagline { display: none; }
+  .sf-theme { width: 44px; height: 44px; }
+  .sf-utils { gap: 4px; }
+
+  .sf-empty { padding: 24px 16px; }
+  .sf-empty-text, .home-steps, .home-status, .changelog { font-size: 16px; line-height: 24px; }
+
+  .sf-footer a, .sf-footer .sf-link { display: inline-block; padding-block: 6px; }
+
+  @media (max-width: 429.98px) {
+    .sf-title { font-size: 20px; line-height: 28px; }
+    .sf-title .sf-mark { font-size: 10px; vertical-align: 7.5px; }
+  }
+
+  /* The lock alone. The words stay for a screen reader. */
+  @media (max-width: 369.98px) {
+    .local-only-words { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%);
+      white-space: nowrap; }
+  }
+}

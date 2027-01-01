@@ -6,8 +6,19 @@ import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vitest/config';
 
+import vercel from './vercel.json';
+
 export default defineConfig({
   plugins: [react(), tailwindcss()],
+  build: {
+    // The polyfill calls fetch(), which the policy's connect-src refuses. The bundle has nothing to preload.
+    modulePreload: { polyfill: false },
+  },
+  // `vite preview` serves the build with the headers Vercel sends, read from vercel.json, the only copy.
+  // Never `server.headers`: the dev server writes inline scripts into the page.
+  preview: {
+    headers: Object.fromEntries(vercel.headers.flatMap((rule) => rule.headers.map(({ key, value }) => [key, value]))),
+  },
   test: {
     environment: 'jsdom',
     exclude: ['**/node_modules/**', '**/dist/**', '**/.claude/**'],

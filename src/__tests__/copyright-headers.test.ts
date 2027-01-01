@@ -22,13 +22,16 @@ const SHARED = new Map<string, string>([
   ['scripts/verify-sync.mjs', 'the post-merge check, identical in every suite repository'],
   ['scripts/measure-complexity.mjs', 'the complexity tool, identical wherever the rule is used'],
   ['.github/workflows/shipgate.yml', 'the gate workflow, identical in every suite repository'],
+  ['scripts/release-notes.mjs', 'the release notes script, identical in every suite repository'],
+  ['.github/workflows/release.yml', 'the release workflow, identical in every suite repository'],
+  ['src/styles/spert-frame.css', "the suite's frame, identical in every app that has it"],
 ]);
 
-/** Floor, so that an empty list cannot pass: about 90% of the 16 files in scope. */
-const MIN_FILES = 14;
+/** Floor, so that an empty list cannot pass: about 90% of the 57 files in scope. */
+const MIN_FILES = 51;
 
 /** The parts of the repository that hold source files today. */
-const CLAUSES = ['index.html', 'root-config', 'scripts', 'src-code', 'src-css', 'workflows'];
+const CLAUSES = ['index.html', 'public', 'root-config', 'scripts', 'src-code', 'src-css', 'workflows'];
 
 const CODE_EXT = new Set(['.ts', '.tsx', '.js', '.jsx', '.mjs', '.cjs']);
 
@@ -45,6 +48,7 @@ function clauseOf(path: string): string | null {
   if (path.startsWith('src/') && ext === '.css') return 'src-css';
   if (!CODE_EXT.has(ext)) return null;
   if (path.startsWith('src/')) return 'src-code';
+  if (path.startsWith('public/')) return 'public';
   if (path.startsWith('scripts/')) return 'scripts';
   return path.includes('/') ? null : 'root-config';
 }
