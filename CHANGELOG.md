@@ -1,5 +1,14 @@
 # SPERT® Acuity — Changelog
 
+## v0.3.0 (January 1, 2027)
+
+SPERT® Acuity now has its home screen, menu and pages, in the same layout as the other SPERT® Suite apps. The assessment itself is not ready yet.
+
+### Added
+- **The app's pages.** There is a home screen, an About page and this changelog, in a light and a dark theme.
+- **A layout for phones.** In a narrow window, the header and the menu rearrange so that everything fits.
+- **A limit on what the app can load.** Your browser is told to refuse anything that does not come from the app itself.
+
 ## v0.2.0 (January 1, 2027)
 
 The scoring behind an acuity assessment is in place. Nothing on the screen has changed yet.
