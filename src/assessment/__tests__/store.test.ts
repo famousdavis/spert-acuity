@@ -1,0 +1,297 @@
+// Copyright (C) 2027 William W. Davis, MSPM, PMP. All rights reserved.
+// Licensed under the GNU General Public License v3.0.
+// See LICENSE file in the project root for full license text.
+
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { dealKey, type AcuityRecord } from '../record';
+import { ASIDE_KEY, createStore, RECORD_KEY, TYPING_KEY, type Store } from '../store';
+import { recordWith, seeded } from './records';
+
+const random = seeded(11);
+const stored = () => JSON.parse(localStorage.getItem(RECORD_KEY) ?? 'null') as AcuityRecord | null;
+const answer = (record: AcuityRecord, at: number, lower = 1) => ({
+  question: record.baseline.questions[at]!,
+  version: 1,
+  lower,
+  upper: 1000,
+});
+
+const unsubscribe: (() => void)[] = [];
+/** A tab: a store that somebody is looking at, so that it hears of changes made elsewhere. */
+function tab(): Store {
+  const store = createStore();
+  unsubscribe.push(store.subscribe(() => {}));
+  return store;
+}
+/** jsdom has one window, so the event that a browser sends to the other tabs is sent here by hand. */
+const tellOtherTabs = () => window.dispatchEvent(new StorageEvent('storage'));
+
+function refuseWrites(on: (key: string) => boolean = () => true) {
+  const real = Storage.prototype.setItem;
+  return vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (this: Storage, key, text) {
+    if (on(key)) throw new DOMException('full', 'QuotaExceededError');
+    real.call(this, key, text);
+  });
+}
+
+let record: AcuityRecord;
+let key: string;
+beforeEach(() => {
+  localStorage.clear();
+  record = recordWith(0, random);
+  key = dealKey(record);
+});
+afterEach(() => {
+  unsubscribe.splice(0).forEach((stop) => stop());
+  vi.restoreAllMocks();
+});
+
+describe('keeping', () => {
+  it('starts with nothing, and leaves nothing behind by looking', () => {
+    expect(tab().get()).toEqual({ record: null, typing: {}, refused: false, unreadable: false });
+    expect(localStorage).toHaveLength(0);
+  });
+
+  it('has every change in storage as soon as it is made', () => {
+    const store = tab();
+    store.begin(record);
+    expect(stored()).toEqual(record);
+    store.type(key, record.baseline.questions[0]!, '12', '');
+    expect(createStore().get().typing).toEqual({ [record.baseline.questions[0]!]: ['12', ''] });
+    expect(store.answer(key, answer(record, 0))).toBe(true);
+    expect(stored()?.baseline.answers).toEqual([answer(record, 0)]);
+    expect(createStore().get()).toEqual(store.get());
+    expect(store.get().typing).toEqual({});
+  });
+
+  it('removes the typing of the answered question only', () => {
+    const store = tab();
+    const [one, two] = record.baseline.questions as [string, string];
+    store.begin(record);
+    store.type(key, one, '1', '2');
+    store.type(key, two, '3', '4');
+    store.answer(key, answer(record, 0));
+    expect(createStore().get().typing).toEqual({ [two]: ['3', '4'] });
+  });
+
+  it('writes the answer before it removes the typing, so a page that closes in between loses nothing', () => {
+    const store = tab();
+    store.begin(record);
+    const write = vi.spyOn(Storage.prototype, 'setItem');
+    store.type(key, record.baseline.questions[0]!, '1', '1000');
+    store.answer(key, answer(record, 0));
+    expect(write.mock.calls.map(([name]) => name)).toEqual([TYPING_KEY, RECORD_KEY, TYPING_KEY]);
+  });
+
+  it('tells its listeners of a change, and only of a change', () => {
+    const store = tab();
+    const heard = vi.fn();
+    unsubscribe.push(store.subscribe(heard));
+    store.begin(record);
+    expect(heard).toHaveBeenCalledTimes(1);
+    store.refresh();
+    tellOtherTabs();
+    expect(heard).toHaveBeenCalledTimes(1);
+  });
+
+  it('puts a restored record in the place of what is there, with its typing', () => {
+    const store = tab();
+    store.begin(record);
+    store.type(key, record.baseline.questions[0]!, '1', '');
+    const other = recordWith(20, random);
+    store.replace(other);
+    expect(createStore().get()).toMatchObject({ record: other, typing: {} });
+  });
+});
+
+describe('two tabs', () => {
+  it('lose no answer, in whatever turn they answer, even before a tab has heard of the other', () => {
+    const [a, b] = [tab(), tab()];
+    a.begin(record);
+    for (let at = 0; at < 20; at += 1) expect((at % 2 ? a : b).answer(key, answer(record, at, at))).toBe(true);
+    expect(stored()?.baseline.answers.map(({ lower }) => lower)).toEqual(Array.from({ length: 20 }, (_, i) => i));
+    tellOtherTabs();
+    expect(a.get()).toEqual(b.get());
+  });
+
+  it('deal once: the second to begin takes up the deal of the first', () => {
+    const [a, b] = [tab(), tab()];
+    a.begin(record);
+    b.begin(recordWith(0, random));
+    expect(stored()).toEqual(record);
+    expect(b.get().record).toEqual(record);
+  });
+
+  it('keep what is typed in both', () => {
+    const [a, b] = [tab(), tab()];
+    const [one, two] = record.baseline.questions as [string, string];
+    a.begin(record);
+    a.type(key, one, '5', '');
+    b.type(key, two, '', '7');
+    expect(createStore().get().typing).toEqual({ [one]: ['5', ''], [two]: ['', '7'] });
+  });
+
+  it('leave final answers alone once either has finished', () => {
+    const [a, b] = [tab(), tab()];
+    const open = recordWith(20, random, false);
+    const last = open.baseline.questions[19]!;
+    a.begin(open);
+    b.type(dealKey(open), last, '7', '');
+    expect(a.finish(dealKey(open), '2027-01-14')).toBe(true);
+    const final = localStorage.getItem(RECORD_KEY);
+    b.type(dealKey(open), last, '77', '');
+    expect(b.answer(dealKey(open), { question: last, version: 1, lower: 7, upper: 8 })).toBe(false);
+    expect(b.finish(dealKey(open), '2027-02-14')).toBe(false);
+    expect(localStorage.getItem(RECORD_KEY)).toBe(final);
+    expect(b.get()).toMatchObject({ typing: {}, record: { baseline: { finished: '2027-01-14' } } });
+  });
+
+  it('do not mix two deals after one of them restored another record', () => {
+    const [a, b] = [tab(), tab()];
+    a.begin(record);
+    const other = recordWith(3, random);
+    b.replace(other);
+    expect(a.answer(key, answer(record, 0))).toBe(false);
+    a.type(key, record.baseline.questions[0]!, '1', '');
+    expect(stored()).toEqual(other);
+    expect(a.get()).toMatchObject({ record: other, typing: {} });
+  });
+
+  it('both start over when the data is cleared, and neither writes it back', () => {
+    const [a, b] = [tab(), tab()];
+    a.begin(record);
+    tellOtherTabs();
+    localStorage.clear();
+    a.type(key, record.baseline.questions[0]!, '1', '');
+    expect(a.get().record).toBeNull();
+    expect(b.get().record).toEqual(record);
+    tellOtherTabs();
+    expect(b.get().record).toBeNull();
+    expect(localStorage).toHaveLength(0);
+  });
+
+  it('look again when a sleeping tab is shown', () => {
+    const [a, b] = [tab(), tab()];
+    a.begin(record);
+    document.dispatchEvent(new Event('visibilitychange'));
+    expect(b.get().record).toEqual(record);
+  });
+
+  it('stop listening when nobody looks', () => {
+    const store = createStore();
+    store.subscribe(() => {})();
+    localStorage.setItem(RECORD_KEY, JSON.stringify(record));
+    tellOtherTabs();
+    expect(store.get().record).toBeNull();
+  });
+});
+
+describe('a browser that refuses', () => {
+  it('is known from the start, and every answer is held until the page closes', () => {
+    refuseWrites();
+    const store = tab();
+    expect(store.get().refused).toBe(true);
+    store.begin(record);
+    for (let at = 0; at < 20; at += 1) {
+      store.type(key, record.baseline.questions[at]!, '1', '');
+      expect(store.answer(key, answer(record, at, at))).toBe(true);
+      tellOtherTabs();
+    }
+    expect(store.finish(key, '2027-01-14')).toBe(true);
+    expect(store.get().record?.baseline.answers.map(({ lower }) => lower)).toEqual(Array.from({ length: 20 }, (_, i) => i));
+    expect(store.get().refused).toBe(true);
+  });
+
+  it('may begin to refuse halfway, and may stop refusing: nothing is lost in between', () => {
+    const store = tab();
+    store.begin(record);
+    store.answer(key, answer(record, 0));
+    const refusal = refuseWrites();
+    store.answer(key, answer(record, 1));
+    store.type(key, record.baseline.questions[2]!, '5', '');
+    expect(store.get()).toMatchObject({ refused: true, record: { baseline: { answers: [{}, {}] } } });
+    refusal.mockRestore();
+    store.type(key, record.baseline.questions[2]!, '55', '');
+    expect(store.get().refused).toBe(false);
+    expect(createStore().get()).toEqual(store.get());
+    expect(stored()?.baseline.answers).toHaveLength(2);
+  });
+
+  it('may refuse even to be looked at', () => {
+    for (const method of ['getItem', 'setItem', 'removeItem'] as const) {
+      vi.spyOn(Storage.prototype, method).mockImplementation(() => {
+        throw new DOMException('blocked', 'SecurityError');
+      });
+    }
+    const store = tab();
+    store.begin(record);
+    expect(store.answer(key, answer(record, 0))).toBe(true);
+    expect(store.get()).toMatchObject({ refused: true, record: { baseline: { answers: [{}] } } });
+  });
+
+  it('may take the test and then refuse to let go of it', () => {
+    vi.spyOn(Storage.prototype, 'removeItem').mockImplementation(() => {
+      throw new DOMException('blocked', 'SecurityError');
+    });
+    expect(tab().get().refused).toBe(false);
+  });
+});
+
+describe('a stored record that cannot be read', () => {
+  it.each(['not JSON {', '{"format":2}', '{"format":1,"pool":"<b>"}', '""'])('%j is reported and left where it is', (text) => {
+    localStorage.setItem(RECORD_KEY, text);
+    const store = tab();
+    expect(store.get()).toMatchObject({ record: null, unreadable: true });
+    expect(localStorage.getItem(RECORD_KEY)).toBe(text);
+    expect(localStorage.getItem(ASIDE_KEY)).toBeNull();
+  });
+
+  it('is copied aside before anything is written in its place', () => {
+    localStorage.setItem(RECORD_KEY, '{"format":2}');
+    const store = tab();
+    store.begin(record);
+    expect(localStorage.getItem(ASIDE_KEY)).toBe('{"format":2}');
+    expect(stored()).toEqual(record);
+    expect(store.get().unreadable).toBe(false);
+  });
+
+  it('is not written over if it cannot be copied aside', () => {
+    localStorage.setItem(RECORD_KEY, '{"format":2}');
+    const store = tab();
+    refuseWrites((name) => name === ASIDE_KEY);
+    store.begin(record);
+    expect(localStorage.getItem(RECORD_KEY)).toBe('{"format":2}');
+    expect(store.get()).toMatchObject({ record, refused: true });
+  });
+
+  it('may be gone by the time something is written, and then nothing is copied', () => {
+    localStorage.setItem(RECORD_KEY, '{"format":2}');
+    const refusal = refuseWrites();
+    const store = tab();
+    refusal.mockRestore();
+    localStorage.clear();
+    store.begin(record);
+    expect(localStorage.getItem(ASIDE_KEY)).toBeNull();
+    expect(stored()).toEqual(record);
+  });
+
+  it('may be a good record of other questions, which is set aside the same way', () => {
+    const store = tab();
+    store.begin(record);
+    store.setAside();
+    expect(store.get()).toMatchObject({ record: null, unreadable: true });
+    tellOtherTabs();
+    expect(store.get().record).toBeNull();
+    const next = recordWith(0, random);
+    store.begin(next);
+    expect(JSON.parse(localStorage.getItem(ASIDE_KEY)!)).toEqual(record);
+    expect(stored()).toEqual(next);
+  });
+
+  it('drops typing that cannot be read, and keeps the record', () => {
+    tab().begin(record);
+    localStorage.setItem(TYPING_KEY, '{"broken');
+    expect(createStore().get()).toMatchObject({ record, typing: {} });
+  });
+});
