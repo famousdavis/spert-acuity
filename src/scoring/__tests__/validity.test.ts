@@ -4,12 +4,17 @@
 
 import { describe, expect, it } from 'vitest';
 
-import { scoreAssessment } from '../assessment';
+import { scoreAssessment, tails, verdict } from '../assessment';
 import { changeBetween } from '../change';
-import { isValidRange, type Question } from '../ranges';
+import { isValidQuestion, isValidRange, type Question } from '../ranges';
 
 const question: Question = { scale: 'ratio', spanLowest: 100, spanHighest: 1e6, trueValue: 6650 };
 const range = { lower: 2000, upper: 40000 };
+const good = { question, range };
+
+/** Three sittings of five, with the bad item first, in the middle and last among good ones. */
+const sittingsWith = (bad: typeof good) =>
+  [0, 2, 4].map((at) => [0, 1, 2, 3, 4].map((place) => (place === at ? bad : good)));
 
 describe('what the library accepts', () => {
   it('accepts a range with finite ends in order, including one of no width', () => {
@@ -26,7 +31,9 @@ describe('what the library accepts', () => {
     ];
     expect(bad.map(isValidRange)).toEqual(bad.map(() => false));
     for (const one of bad) {
-      expect(() => scoreAssessment([{ question, range }, { question, range: one }])).toThrow(RangeError);
+      for (const items of sittingsWith({ question, range: one })) {
+        expect(() => scoreAssessment(items), JSON.stringify(items)).toThrow(RangeError);
+      }
     }
   });
 
@@ -47,9 +54,50 @@ describe('what the library accepts', () => {
       { scale: 'linear', spanLowest: -Infinity },
     ];
     for (const change of bad) {
-      const items = [{ question: { ...question, ...change }, range }];
-      expect(() => scoreAssessment(items), JSON.stringify(change)).toThrow(RangeError);
+      for (const items of sittingsWith({ question: { ...question, ...change }, range })) {
+        expect(() => scoreAssessment(items), JSON.stringify(items)).toThrow(RangeError);
+      }
     }
+  });
+
+  /** Questions are loaded from a file, where TypeScript checks nothing. Compared with <=, null and '' are 0. */
+  it.each([
+    ['a true value of null', { trueValue: null }],
+    ['an empty true value', { trueValue: '' }],
+    ['a true value in quotes', { trueValue: '0' }],
+    ['no true value', { trueValue: undefined }],
+    ['a lowest value of null', { spanLowest: null }],
+    ['an empty lowest value', { spanLowest: '' }],
+    ['a lowest value in quotes', { spanLowest: '-10' }],
+    ['a highest value of null', { spanLowest: -10, trueValue: -5, spanHighest: null }],
+    ['an empty highest value', { spanLowest: -10, trueValue: -5, spanHighest: '' }],
+    ['a highest value in quotes', { spanHighest: '100' }],
+    ['a misspelt scale', { scale: 'Linear' }],
+    ['no scale', { scale: undefined }],
+    ['a scale of null', { scale: null }],
+  ])('refuses a question with %s', (_name, change) => {
+    const sound: Question = { scale: 'linear', spanLowest: 0, spanHighest: 100, trueValue: 0 };
+    // Above zero throughout, so that a scale that is not 'linear' has nothing else wrong with it.
+    const base = 'scale' in change ? { ...sound, spanLowest: 1, trueValue: 50 } : sound;
+    expect(isValidQuestion(base)).toBe(true);
+    const broken = { ...base, ...change } as unknown as Question;
+    expect(isValidQuestion(broken)).toBe(false);
+    expect(() => scoreAssessment([{ question: broken, range }])).toThrow(RangeError);
+  });
+
+  it('names the question, or the range, that is not valid', () => {
+    const badQuestion = { question: { ...question, trueValue: 99 }, range };
+    const badRange = { question, range: { lower: 2, upper: 1 } };
+    expect(() => scoreAssessment([good, badQuestion, good])).toThrow('Question 2 is not valid.');
+    expect(() => scoreAssessment([good, good, badRange])).toThrow('The range for question 3 is not valid.');
+  });
+
+  it('refuses more than 400 questions', () => {
+    const sitting = (size: number) => Array.from({ length: size }, () => good);
+    expect(scoreAssessment(sitting(400))).toMatchObject({ hits: 400, score: 60, verdict: 'too wide' });
+    expect(() => scoreAssessment(sitting(401))).toThrow(RangeError);
+    expect(() => verdict(320, 401)).toThrow(RangeError);
+    expect(() => tails(320, 401)).toThrow(RangeError);
   });
 
   it('accepts a linear question that reaches below zero, and a truth on either end of the span', () => {
@@ -70,6 +118,9 @@ describe('what the library accepts', () => {
     const other = { questionCount: 25, hits: 20, score: 100 };
     expect(() => changeBetween(twenty, other)).toThrow(RangeError);
     expect(() => changeBetween(other, twenty)).toThrow(RangeError);
+    // The wrong size is refused even when there is no score to compare.
+    expect(() => changeBetween(twenty, { ...other, score: null })).toThrow(RangeError);
+    expect(() => changeBetween({ ...other, score: null }, twenty)).toThrow(RangeError);
     expect(changeBetween(twenty, twenty)).toBe('no clear change');
   });
 

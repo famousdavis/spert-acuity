@@ -52,6 +52,11 @@ describe('whole tables', () => {
     expect(Math.min(...Object.values(seen))).toBeGreaterThan(0);
   });
 
+  it('agrees with whole-number arithmetic on every verdict at 400 questions, the most it accepts', () => {
+    const counts = Array.from({ length: 401 }, (_, hits) => hits);
+    expect(counts.map((hits) => verdict(hits, 400))).toEqual(counts.map((hits) => exactVerdict(hits, 400)));
+  });
+
   it('gives the change for all 441 pairs of counts at 20 questions', () => {
     let pairs = 0;
     for (let before = 0; before <= 20; before += 1) {

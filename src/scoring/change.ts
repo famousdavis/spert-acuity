@@ -9,8 +9,10 @@ const QUESTIONS = 20;
 
 /**
  * The fewest hits that may be called a change. With 6, someone who has not changed is told
- * "improved" about 4% of the time at worst; with 5, nearly 8%. A trial with real people may
- * move it.
+ * "improved" about 4% of the time at worst; with 5, nearly 8%. That holds when the 20
+ * questions are independent. In this app they come in pairs of the same kind, and then it is
+ * higher: 5.6% if the two in a pair agree with a correlation of 0.2, and 7.1% at 0.4. A trial
+ * with real people may move it.
  */
 const CLEAR_CHANGE_HITS = 6;
 

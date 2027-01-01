@@ -32,14 +32,19 @@ export function isValidRange({ lower, upper }: Range): boolean {
   return Number.isFinite(lower) && Number.isFinite(upper) && lower <= upper;
 }
 
-/** The truth must lie inside the span, and a ratio scale has no place for zero or less. */
+/**
+ * The truth must lie inside the span, and a ratio scale has no place for zero or less.
+ * Types are checked too, because questions are loaded from a file: a missing true value
+ * would otherwise be read as 0, and a misspelt scale as a ratio.
+ */
 export function isValidQuestion({ scale, spanLowest, spanHighest, trueValue }: Question): boolean {
   return (
     isValidRange({ lower: spanLowest, upper: spanHighest }) &&
+    Number.isFinite(trueValue) &&
     spanLowest < spanHighest &&
     spanLowest <= trueValue &&
     trueValue <= spanHighest &&
-    (scale === 'linear' || spanLowest > 0)
+    (scale === 'linear' || (scale === 'ratio' && spanLowest > 0))
   );
 }
 

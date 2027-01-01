@@ -16,6 +16,7 @@ const VECTORS: [string, Scale, [number, number], [number, number], boolean][] = 
   ['linear, stops short of the top', 'linear', [1500, 2000], [1500, 1980], false],
   ['linear, both ends exactly on the line', 'linear', [1500, 2000], [1512.5, 1987.5], true],
   ['linear, starts just past the line', 'linear', [1500, 2000], [1512.6, 2000], false],
+  ['linear, starts at 2.505% of the span', 'linear', [1500, 2000], [1512.525, 2000], false],
   // Plain arithmetic puts this start at 0.025000000000000005 of the span.
   ['linear, a decimal exactly on the line', 'linear', [0.1, 4.1], [0.2, 4.1], true],
 ];
