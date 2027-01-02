@@ -6,10 +6,10 @@ import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { vi } from 'vitest';
 
 import App from '../../../App';
-import { inventedSource } from '../../../assessment/inventedPool';
-import type { QuestionSource, TrueValue } from '../../../assessment/questions';
+import type { QuestionSource, TrueValue, Units } from '../../../assessment/questions';
 import type { AcuityRecord } from '../../../assessment/record';
 import { RECORD_KEY } from '../../../assessment/store';
+import { inventedSource, trueValuesIn } from '../../../assessment/__tests__/invented';
 
 export const text = (el: Element | null | undefined) => (el?.textContent ?? '').replace(/\s+/g, ' ').trim();
 export const main = () => screen.getByRole('main');
@@ -20,7 +20,7 @@ export const stored = () => JSON.parse(localStorage.getItem(RECORD_KEY) ?? 'null
 
 /** The invented questions, counting both calls. */
 export function counted(base: QuestionSource = inventedSource) {
-  return { invented: base.invented, questions: vi.fn(base.questions), trueValues: vi.fn(base.trueValues) };
+  return { questions: vi.fn(base.questions), trueValues: vi.fn(base.trueValues) };
 }
 
 /** Waits for what the source answers, which the invented one does at once. */
@@ -40,8 +40,12 @@ export function type(name: 'Low' | 'High', value: string | number): void {
   fireEvent.change(box(name), { target: { value: String(value) } });
 }
 
-export async function begin(): Promise<void> {
+export const UNITS_WORDS = { metric: 'Kilometers, meters and °C', us: 'Miles, feet and °F' };
+export const choose = (units: Units) => fireEvent.click(within(main()).getByRole('radio', { name: UNITS_WORDS[units] }));
+
+export async function begin(units: Units = 'us'): Promise<void> {
   await press('Start the Baseline');
+  choose(units);
   await press('Begin');
 }
 
@@ -55,10 +59,9 @@ export async function answer(low: string | number, high: string | number): Promi
 export type Plan = (value: TrueValue, index: number) => [low: string | number, high: string | number];
 
 /** Answers every open question through the boxes, from the home screen to "That was the last question". */
-export async function sit(plan: Plan, source: QuestionSource = inventedSource): Promise<void> {
-  await begin();
-  const ids = stored().baseline.questions;
-  const values = await source.trueValues(ids);
+export async function sit(plan: Plan, source: QuestionSource = inventedSource, units: Units = 'us'): Promise<void> {
+  await begin(units);
+  const values = await trueValuesIn(units, stored().baseline.questions, source);
   for (const [index, value] of values.entries()) {
     await answer(...plan(value, index));
     // A range that is refused would leave the next one typed into the same question.

@@ -6,6 +6,7 @@ import { cleanup, fireEvent, render, screen, within } from '@testing-library/rea
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import App from '../App';
+import { inventedSource } from '../assessment/__tests__/invented';
 
 const SCREENS = {
   Assessment: () => screen.getByRole('button', { name: 'Assessment' }),
@@ -18,7 +19,7 @@ const heading = () => screen.getByRole('heading', { level: 1 }).textContent;
 
 beforeEach(() => {
   localStorage.clear();
-  render(<App />);
+  render(<App source={inventedSource} />);
 });
 afterEach(cleanup);
 
@@ -54,7 +55,7 @@ describe('the screens', () => {
   it.each(names)('%s shows none of the words that wait for a later release', (name) => {
     open(name);
     const text = document.body.textContent ?? '';
-    for (const withheld of [/Baseline is not ready/, /ask(s|ing)? a server/, /by number/, /part of that request/, /Settings/, /Sign in/]) {
+    for (const withheld of [/Baseline is not ready/, /Settings/, /Sign in/]) {
       expect(text).not.toMatch(withheld);
     }
   });

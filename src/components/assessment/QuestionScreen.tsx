@@ -4,8 +4,8 @@
 
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
 
-import { checkBoxes, readNumber, showNumber, showRange, type Problem } from '../../assessment/numbers';
-import { ROUND_SIZE, type PoolQuestion } from '../../assessment/questions';
+import { checkBoxes, device, showRange, type Problem } from '../../assessment/numbers';
+import { ROUND_SIZE, type Question } from '../../assessment/questions';
 import HeadingRow from '../shell/HeadingRow';
 import { QUESTIONS_FAILED } from './failures';
 import type { Assessment } from './useAssessment';
@@ -13,7 +13,7 @@ import Waiting from './Waiting';
 
 const PROBLEM: Record<Problem, string> = {
   empty: 'Enter a low number and a high number.',
-  'not a number': 'Enter numbers only, such as 1,200 or 3.5.',
+  'not a number': `Enter numbers only, such as ${device.show(1200, true)} or ${device.show(3.5, true)}.`,
   'wrong order': 'Your low number is higher than your high number.',
   'not above zero': 'Your low number must be above zero.',
 };
@@ -22,9 +22,9 @@ const PROBLEM: Record<Problem, string> = {
 const PAUSE_MS = 1000;
 
 /** The range as the app understood it, so that a dropped zero is seen. Nothing until both boxes hold a number. */
-function echoOf(low: string, high: string, question: PoolQuestion): string {
-  const lower = readNumber(low);
-  const upper = readNumber(high);
+function echoOf(low: string, high: string, question: Question): string {
+  const lower = device.read(low, question.decimals);
+  const upper = device.read(high, question.decimals);
   return lower === null || upper === null ? '' : `Your range: ${showRange({ lower, upper }, question)}`;
 }
 
@@ -46,7 +46,7 @@ function Echo({ text }: { text: string }) {
 
 interface BoxProps {
   name: 'Low' | 'High';
-  question: PoolQuestion;
+  question: Question;
   value: string;
   wrong: boolean;
   onChange: (text: string) => void;
@@ -81,16 +81,16 @@ function Box({ name, question, value, wrong, onChange, onKeyDown }: BoxProps) {
   );
 }
 
-function Ask({ assessment, question, first }: { assessment: Assessment; question: PoolQuestion; first: boolean }) {
+function Ask({ assessment, question, first }: { assessment: Assessment; question: Question; first: boolean }) {
   const { kept, typing, type, answer, back } = assessment;
   const highBox = useRef<HTMLDivElement>(null);
   // The problem found when Next was last pressed. Counting the presses makes the same message heard again.
   const [pressed, setPressed] = useState<{ problem: Problem; times: number } | null>(null);
 
   const given = kept.record?.baseline.answers.find((one) => one.question === question.id);
-  const shown = (value: number | undefined) => (value === undefined ? '' : showNumber(value, question.separators));
+  const shown = (value: number | undefined) => (value === undefined ? '' : device.show(value, question.separators));
   const [low, high] = typing[question.id] ?? [shown(given?.lower), shown(given?.upper)];
-  const checked = checkBoxes(low, high, question.aboveZero);
+  const checked = checkBoxes(low, high, question);
   // The message goes as soon as it is no longer true. A new problem waits for Next.
   const problem = pressed && checked.problem === pressed.problem ? checked : null;
 

@@ -98,7 +98,7 @@ describe('the About page', () => {
 
   it('says only what is true today about where answers go', () => {
     expect(sections()[4]?.words).toEqual([
-      'SPERT® Acuity keeps your answers in this browser, on this device, and sends them to no server.',
+      'SPERT® Acuity keeps your answers in this browser, on this device, and sends them to no server. To show you questions and their true values, it asks a server for them by number. Your ranges are never part of that request.',
       "Clearing this site's data deletes your answers. Save your code when the app offers it: the code holds your answers, and brings them back in this browser or another one.",
     ]);
   });

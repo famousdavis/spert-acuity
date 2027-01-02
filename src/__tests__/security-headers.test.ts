@@ -23,13 +23,13 @@ const HEADERS = {
   'Content-Security-Policy': expect.any(String) as string,
 };
 
-/** The app loads its own files and sends nothing anywhere. Loosening one of these is a decision, never a fix. */
+/** The app loads its own files, and asks its own server for questions. Loosening one of these is a decision, never a fix. */
 const POLICY = {
   'default-src': ["'none'"],
   'script-src': ["'self'"],
   'style-src': ["'self'"],
   'img-src': ["'self'"],
-  'connect-src': ["'none'"],
+  'connect-src': ["'self'"],
   'worker-src': ["'none'"],
   'object-src': ["'none'"],
   'base-uri': ["'none'"],
@@ -64,7 +64,7 @@ describe('the security headers', () => {
     expect(source).not.toMatch(/-src '|nosniff|max-age/);
   });
 
-  it('are not broken by the build: no preload polyfill, whose fetch the policy refuses', () => {
+  it('are not broken by the build: no preload polyfill, which the bundle has no use for', () => {
     expect(viteConfig.build?.modulePreload).toEqual({ polyfill: false });
   });
 

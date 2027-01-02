@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { RECORD_KEY } from '../../../assessment/store';
 import { recordWith, seeded } from '../../../assessment/__tests__/records';
-import { answer, begin, heading, main, open, paragraphs, press, sit, text } from './sitting';
+import { answer, begin, choose, heading, main, open, paragraphs, press, sit, text } from './sitting';
 
 /**
  * The words the owner approved for taking an assessment, typed here in full, on the screen each belongs to. Those of the
@@ -61,8 +61,15 @@ it('the instructions', async () => {
     'Aim to be right about 16 times in 20, not every time. A range that could never be wrong says nothing.',
     "Please don't look anything up. This is about how well you judge what you don't know, so a looked-up answer spoils your own result.",
     'You can stop at any time and come back. Your answers are kept in this browser.',
+    "You can't change this after you begin.",
   ]);
+  const choices = screen.getByRole('group', { name: 'Which units do you use?' });
+  expect([...choices.querySelectorAll('label')].map(text)).toEqual(['Kilometers, meters and °C', 'Miles, feet and °F']);
   expect(buttons()).toEqual(['Begin']);
+  await press('Begin');
+  expect(text(screen.getByRole('alert'))).toBe('Choose your units first.');
+  choose('metric');
+  expect(text(screen.getByRole('alert'))).toBe('');
 });
 
 it('a question', async () => {
@@ -112,7 +119,7 @@ it('every screen has one h1 and one main, and nothing that waits for a later rel
   const check = () => {
     expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
     expect(screen.getAllByRole('main')).toHaveLength(1);
-    expect(document.body.textContent).not.toMatch(/Baseline is not ready|ask(s|ing)? a server|Settings|Sign in|better than|grade/);
+    expect(document.body.textContent).not.toMatch(/Baseline is not ready|Settings|Sign in|better than|grade/);
   };
   await open();
   check();

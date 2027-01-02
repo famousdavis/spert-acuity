@@ -3,11 +3,11 @@
 // See LICENSE file in the project root for full license text.
 
 import { isValidRange } from '../scoring/ranges';
-import { hasNeighbours, LISTS_PER_ROUND, type Deal } from './deal';
-import { isTypable } from './numbers';
-import { ROUND_SIZE, type Pool } from './questions';
+import { hasNeighbours, TOPICS_PER_ROUND, type Deal } from './deal';
+import { isTypable } from './digits';
+import { ROUND_SIZE, UNITS, type Pool, type Units } from './questions';
 
-export const FORMAT = 1;
+export const FORMAT = 2;
 
 export interface Answer {
   question: string;
@@ -26,17 +26,33 @@ export interface Round {
   answers: Answer[];
 }
 
+/** How sure a person is of one of their ranges on a second look: a place in the list of answers, from 1 to 8. */
+export interface Look {
+  question: string;
+  sure: number;
+}
+const LOOKS = 3;
+const MOST_SURE = 8;
+
+/** What Awareness adds. This version of the app has no Awareness: it checks these and carries them. */
+export interface Awareness {
+  /** How many of their ranges the person thinks hold the true value. */
+  guess: number | null;
+  looks: Look[];
+  finished: string | null;
+}
+
 /**
  * Everything the app keeps about a person. It holds no score and no true value: a true value can be corrected later,
  * and the result is worked out again each time from the answers.
  */
 export interface AcuityRecord {
   format: typeof FORMAT;
-  pool: string;
+  /** Chosen once, before the first answer, for both rounds. */
+  units: Units;
   baseline: Round;
+  awareness: Awareness;
   mastery: Round;
-  /** Lists in neither round. */
-  spare: string[];
 }
 
 const NAME = /^[a-z0-9]{1,12}$/;
@@ -78,51 +94,92 @@ function checkRound(value: unknown): Round | null {
   return { questions, started, finished, answers };
 }
 
+const NO_AWARENESS: Awareness = { guess: null, looks: [], finished: null };
+
+const isWithin = (value: unknown, least: number, most: number): value is number =>
+  Number.isInteger(value) && (value as number) >= least && (value as number) <= most;
+
+function checkLooks(value: unknown, baseline: Round): Look[] | null {
+  if (!Array.isArray(value) || (value.length !== 0 && value.length !== LOOKS)) return null;
+  const looks = value.map((look: unknown) => {
+    if (!isObject(look) || !baseline.questions.includes(look.question as string)) return null;
+    return isWithin(look.sure, 1, MOST_SURE) ? { question: look.question as string, sure: look.sure } : null;
+  });
+  const different = new Set(looks.map((look) => look?.question)).size === looks.length;
+  return different && looks.every((look) => look !== null) ? looks : null;
+}
+
+/** The guess comes after the last answer, the second look after the guess, and the end after both. */
+function checkAwareness(value: unknown, baseline: Round): Awareness | null {
+  if (!isObject(value)) return null;
+  const { guess, finished } = value;
+  const looks = checkLooks(value.looks, baseline);
+  if (!looks || !(guess === null || isWithin(guess, 0, ROUND_SIZE)) || !(finished === null || isDay(finished))) return null;
+  if (guess !== null && baseline.finished === null) return null;
+  if (looks.length > 0 && guess === null) return null;
+  return finished !== null && looks.length === 0 ? null : { guess, looks, finished };
+}
+
+const isUnits = (value: unknown): value is Units => UNITS.includes(value as Units);
+
+/**
+ * A record of 0.4.0. It had no choice of units: everything was asked in the US ones. It also named its pool and the
+ * lists in neither round, which say nothing that its questions do not.
+ */
+function fromFormat1({ baseline, mastery }: Record<string, unknown>): Record<string, unknown> {
+  const begun = isObject(mastery) && mastery.started !== null;
+  return { format: FORMAT, units: 'us', baseline, awareness: NO_AWARENESS, mastery: begun ? null : mastery };
+}
+
 /**
  * Checks a record from storage or from a code, which anybody can write. Gives a clean copy, with nothing in it that
  * was not checked, or null. `fitsPool` then checks it against the questions.
  */
 export function checkRecord(value: unknown): AcuityRecord | null {
-  if (!isObject(value) || value.format !== FORMAT || !isName(value.pool)) return null;
-  const baseline = checkRound(value.baseline);
-  const mastery = checkRound(value.mastery);
-  const spare = names(value.spare);
-  if (!baseline || !mastery || !spare) return null;
-  // This version of the app has no second round, so no record of its making has started one.
-  if (baseline.started === null || mastery.started !== null) return null;
-  return { format: FORMAT, pool: value.pool, baseline, mastery, spare };
+  if (!isObject(value)) return null;
+  const record = value.format === 1 ? fromFormat1(value) : value;
+  if (record.format !== FORMAT || !isUnits(record.units)) return null;
+  const baseline = checkRound(record.baseline);
+  const mastery = checkRound(record.mastery);
+  if (baseline?.started == null || !mastery) return null;
+  const awareness = checkAwareness(record.awareness, baseline);
+  if (!awareness || (mastery.started !== null && baseline.finished === null)) return null;
+  return { format: FORMAT, units: record.units, baseline, awareness, mastery };
 }
 
-/** Whether the record's deal is one this pool could have given: ten whole lists in each round, each list in one place, none left out. */
-export function fitsPool(record: AcuityRecord, pool: Pool): boolean {
-  const listOf = new Map(pool.questions.map(({ id, list }) => [id, list]));
-  const rounds = [record.baseline, record.mastery].map(({ questions }) => questions.map((id) => listOf.get(id)));
-  const inRounds = rounds.map((lists) => [...new Set(lists)]);
-  const dealt = [...inRounds.flat(), ...record.spare];
+/**
+ * Whether the record's deal is one this pool could have given, now or earlier: ten whole topics in each round, and none
+ * in both. The pool may have gained topics since and retired questions, but it still has every question of the record.
+ */
+export function fitsPool({ baseline, mastery }: AcuityRecord, pool: Pool): boolean {
+  const topicOf = new Map(pool.questions.map(({ id, topic }) => [id, topic]));
+  const rounds = [baseline, mastery].map(({ questions }) => questions.map((id) => topicOf.get(id)));
+  const inRounds = rounds.map((topics) => [...new Set(topics)]);
   return (
-    record.pool === pool.name &&
-    !rounds.some((lists) => lists.includes(undefined) || hasNeighbours(lists)) &&
-    inRounds.every((lists) => lists.length === LISTS_PER_ROUND) &&
-    dealt.length === new Set(dealt).size &&
-    dealt.length === new Set(listOf.values()).size &&
-    dealt.every((list) => pool.questions.some((question) => question.list === list))
+    !rounds.some((topics) => topics.includes(undefined) || hasNeighbours(topics)) &&
+    inRounds.every((topics) => topics.length === TOPICS_PER_ROUND) &&
+    rounds.every((topics) => topics.every((topic) => topics.filter((one) => one === topic).length === 2)) &&
+    new Set(inRounds.flat()).size === 2 * TOPICS_PER_ROUND
   );
 }
 
-export function newRecord(pool: string, deal: Deal, today: string): AcuityRecord {
+export function newRecord(units: Units, deal: Deal, today: string): AcuityRecord {
   const round = (questions: string[], started: string | null): Round => ({ questions, started, finished: null, answers: [] });
   return {
     format: FORMAT,
-    pool,
+    units,
     baseline: round(deal.baseline, today),
+    awareness: NO_AWARENESS,
     mastery: round(deal.mastery, null),
-    spare: deal.spare,
   };
 }
 
-/** Two records with the same key come from one deal. Tabs compare it before one writes over the other. */
-export function dealKey({ pool, baseline, mastery }: AcuityRecord): string {
-  return [pool, ...baseline.questions, ...mastery.questions].join(' ');
+/**
+ * Two records with the same key come from one deal, in the same units. Tabs compare it before one writes over the other,
+ * so no tab can give answers in other units than the record's.
+ */
+export function dealKey({ units, baseline, mastery }: AcuityRecord): string {
+  return [units, ...baseline.questions, ...mastery.questions].join(' ');
 }
 
 /** The record with one Baseline answer given or changed, or null if it may not be. */

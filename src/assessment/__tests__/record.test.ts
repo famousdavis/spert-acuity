@@ -7,11 +7,14 @@
 import { describe, expect, it } from 'vitest';
 
 import { carryOnAt, checkRecord, checkTyping, dealKey, fitsPool, today, withAnswer, withFinish } from '../record';
-import { pool, recordWith, seeded } from './records';
+import type { AcuityRecord } from '../record';
+import { pool } from './invented';
+import { laterRecord, recordWith, seeded, topicOf } from './records';
 
 const random = seeded(7);
 const half = recordWith(7, random);
 const full = recordWith(20, random);
+const later = laterRecord(random, 'metric');
 const copy = (record: unknown) => JSON.parse(JSON.stringify(record));
 
 /** The record with one thing in it changed, as somebody else might have written it. */
@@ -41,15 +44,19 @@ describe('checking a record', () => {
 
   const answer = full.baseline.answers[3]!;
   it.each<[string, (string | number)[], unknown]>([
-    ['a newer format', ['format'], 2],
-    ['the format as text', ['format'], '1'],
-    ['no pool name', ['pool'], null],
-    ['markup for a pool name', ['pool'], '<b>x</b>'],
+    ['a newer format', ['format'], 3],
+    ['the format as text', ['format'], '2'],
+    ['no units', ['units'], undefined],
+    ['other units', ['units'], 'imperial'],
+    ['the name of something every object has for units', ['units'], 'toString'],
+    ['no Awareness', ['awareness'], null],
+    ['a guess of 21', ['awareness', 'guess'], 21],
+    ['a guess of -1', ['awareness', 'guess'], -1],
+    ['half a guess', ['awareness', 'guess'], 9.5],
+    ['a guess as text', ['awareness', 'guess'], '9'],
+    ['looks that are not a list', ['awareness', 'looks'], {}],
     ['no Baseline', ['baseline'], null],
     ['no Mastery', ['mastery'], 'x'],
-    ['spare lists that are not a list', ['spare'], { length: 4 }],
-    ['a spare list twice', ['spare'], ['t01', 't01']],
-    ['endless spare lists', ['spare'], Array.from({ length: 201 }, (_, i) => `s${i}`)],
     ['19 questions', ['mastery', 'questions'], full.mastery.questions.slice(1)],
     ['a question twice', ['mastery', 'questions', 0], full.mastery.questions[1]],
     ['__proto__ for a question', ['mastery', 'questions', 0], '__proto__'],
@@ -72,7 +79,6 @@ describe('checking a record', () => {
     ['markup for a day', ['baseline', 'finished'], '<img src=x>'],
     ['a number for a day', ['baseline', 'finished'], 20270113],
     ['answers but no start', ['baseline', 'started'], null],
-    ['a Mastery already begun', ['mastery', 'started'], '2027-01-20'],
     ['a finish without a start', ['mastery', 'finished'], '2027-01-20'],
   ])('refuses %s', (_, path, value) => {
     expect(checkRecord(spoiled(full, path, value))).toBeNull();
@@ -95,6 +101,42 @@ describe('checking a record', () => {
     expect(checkRecord(value)).toBeNull();
   });
 
+  it('takes what a later version adds, and gives it back unchanged', () => {
+    for (const answers of [0, 7, 20]) {
+      const record = laterRecord(random, 'metric', answers);
+      expect(checkRecord(copy(record))).toEqual(record);
+      expect(fitsPool(record, pool)).toBe(true);
+    }
+    for (const awareness of [{ guess: 0, looks: [], finished: null }, { ...later.awareness, finished: null }]) {
+      expect(checkRecord({ ...copy(later), awareness })?.awareness).toEqual(awareness);
+    }
+  });
+
+  const [look, ...others] = later.awareness.looks as [(typeof later.awareness.looks)[0], ...typeof later.awareness.looks];
+  it.each<[string, (string | number)[], unknown]>([
+    ['two looks', ['awareness', 'looks'], others],
+    ['four looks', ['awareness', 'looks'], [look, ...others, { question: later.baseline.questions[9], sure: 1 }]],
+    ['one question looked at twice', ['awareness', 'looks', 1], look],
+    ['a look at a question of Mastery', ['awareness', 'looks', 0, 'question'], later.mastery.questions[0]],
+    ['a look at nothing', ['awareness', 'looks', 0], null],
+    ['an answer of 0', ['awareness', 'looks', 0, 'sure'], 0],
+    ['an answer of 9', ['awareness', 'looks', 0, 'sure'], 9],
+    ['an answer as text', ['awareness', 'looks', 0, 'sure'], '5'],
+    ['looks without a guess', ['awareness', 'guess'], null],
+    ['Awareness finished without looks', ['awareness', 'looks'], []],
+    ['Awareness finished on no day', ['awareness', 'finished'], '2027-02-30'],
+    ['Awareness finished with a yes', ['awareness', 'finished'], true],
+    ['Mastery finished with a question open', ['mastery', 'answers'], later.mastery.answers.slice(1)],
+  ])('refuses %s', (_, path, value) => {
+    expect(checkRecord(copy(later))).not.toBeNull();
+    expect(checkRecord(spoiled(later, path, value))).toBeNull();
+  });
+
+  it('refuses a guess or a Mastery before the Baseline is finished', () => {
+    expect(checkRecord({ ...copy(half), awareness: { guess: 5, looks: [], finished: null } })).toBeNull();
+    expect(checkRecord({ ...copy(half), mastery: { ...copy(half.mastery), started: '2027-01-20' } })).toBeNull();
+  });
+
   it('gives a copy with nothing in it that was not checked', () => {
     const extra = { ...copy(full), score: 30, baseline: { ...copy(full.baseline), verdict: 'too narrow' } };
     expect(checkRecord(extra)).toEqual(full);
@@ -103,43 +145,55 @@ describe('checking a record', () => {
 
 describe('fitting the pool', () => {
   const swap = (path: (string | number)[], value: unknown) => fitsPool(spoiled(full, path, value) as typeof full, pool);
-  const { baseline, mastery, spare } = full;
+  const { baseline, mastery } = full;
+  const dealt = new Set([...baseline.questions, ...mastery.questions]);
+  const withRounds = (one: string[], two: string[]): AcuityRecord =>
+    ({ ...full, baseline: { ...baseline, questions: one }, mastery: { ...mastery, questions: two } });
 
-  it('refuses another pool, an unknown question and an unknown or missing list', () => {
-    expect(swap(['pool'], 'other1')).toBe(false);
+  it('refuses an unknown question, and two that stand apart', () => {
     expect(swap(['mastery', 'questions', 0], 't99a')).toBe(false);
-    expect(swap(['spare', 0], 't99')).toBe(false);
-    expect(swap(['spare'], spare.slice(1))).toBe(false);
+    const topic = topicOf.get(mastery.questions[0]!);
+    const unknown = mastery.questions.map((id) => (topicOf.get(id) === topic ? id.replace(/^t../, 't99') : id));
+    expect(fitsPool(withRounds(baseline.questions, unknown), pool)).toBe(false);
   });
 
-  it('refuses a list in both rounds', () => {
-    const [one, two] = [baseline.questions, [...mastery.questions]];
-    const at = two.findIndex((id, i) => i > 0 && id.slice(0, 3) !== one[0]!.slice(0, 3));
-    two[at] = one.find((id) => !two.includes(id))!;
-    expect(swap(['mastery', 'questions'], two)).toBe(false);
+  it('refuses a topic in both rounds', () => {
+    // Each round keeps ten whole topics, and one of them is the same.
+    const [from, to] = [topicOf.get(mastery.questions[0]!), topicOf.get(baseline.questions[0]!)];
+    const same = baseline.questions.filter((id) => topicOf.get(id) === to);
+    const two = mastery.questions.map((id) => (topicOf.get(id) === from ? same.shift()! : id));
+    expect(new Set(two).size).toBe(20);
+    expect(fitsPool(withRounds(baseline.questions, two), pool)).toBe(false);
   });
 
-  it('refuses a round that is not ten whole lists', () => {
-    // Two lists are halved: each round gets one question of both, and every question still has one place.
-    const [one, two] = [[...baseline.questions], [...mastery.questions]];
-    const nowhereNear = (ids: string[], at: number, id: string) =>
-      [ids[at - 1], ids[at + 1]].every((other) => other?.slice(0, 3) !== id.slice(0, 3));
-    const pair = one.flatMap((a, i) => two.map((b, j) => [i, j, a, b] as const))
-      .find(([i, j, a, b]) => nowhereNear(one, i, b) && nowhereNear(two, j, a))!;
-    [one[pair[0]], two[pair[1]]] = [pair[3], pair[2]];
-    expect(new Set([...one, ...two]).size).toBe(40);
-    const halved = { ...full, baseline: { ...baseline, questions: one }, mastery: { ...mastery, questions: two } };
-    expect(fitsPool(halved, pool)).toBe(false);
-    // And the same inside one round, where no list is in both: a spare list takes the place of two halves.
-    const [x, y] = [baseline.questions[0]!.slice(0, 3), baseline.questions.find((id) => !id.startsWith(baseline.questions[0]!.slice(0, 3)))!.slice(0, 3)];
-    expect(x).not.toBe(y);
-    const halves = baseline.questions.map((id) => (id === `${x}a` ? `${spare[0]}a` : id === `${y}a` ? `${spare[1]}a` : id));
-    const inside = { ...full, baseline: { ...baseline, questions: halves }, spare: spare.slice(2) };
+  it('refuses a round that is not ten whole topics', () => {
+    const free = [...new Set(topicOf.values())].filter((topic) => pool.questions.every((q) => q.topic !== topic || !dealt.has(q.id)));
+    // Two halves of free topics take the place of two halves, which makes twelve topics.
+    const [x, y] = [...new Set(baseline.questions.map((id) => topicOf.get(id)!))];
+    const halves = baseline.questions.map((id) => (id === `${x}a` ? `${free[0]}a` : id === `${y}a` ? `${free[1]}a` : id));
     expect(new Set(halves).size).toBe(20);
-    expect(fitsPool(inside, pool)).toBe(false);
+    expect(fitsPool(withRounds(halves, mastery.questions), pool)).toBe(false);
+    // Three questions of one topic and one of another still make ten.
+    const third = pool.questions.map((q) => (q.id === `${y}a` ? { ...q, topic: x! } : q));
+    const apart = [`${x}a`, 'gap', `${x}b`, 'gap', `${y}a`, 'gap', `${y}b`];
+    const rest = baseline.questions.filter((id) => ![x, y].includes(topicOf.get(id)));
+    const order = [...apart.map((id) => (id === 'gap' ? rest.shift()! : id)), ...rest];
+    const spread = { ...pool, questions: third };
+    const neighbourless = [...order.slice(0, 7), ...order.slice(7).sort((a, b) => a.slice(3).localeCompare(b.slice(3)))];
+    expect(new Set(neighbourless).size).toBe(20);
+    expect(fitsPool(withRounds(neighbourless, mastery.questions), spread)).toBe(false);
   });
 
-  it('refuses neighbours from one list', () => {
+  it('takes a record dealt before a question was retired, one was corrected and topics were added', () => {
+    const [gone] = mastery.questions as [string];
+    const then = { ...pool, questions: pool.questions.filter(({ id }) => dealt.has(id)) };
+    expect(fitsPool(full, then)).toBe(true);
+    const now = pool.questions.map((q) => (q.id === gone ? { ...q, retired: true } : { ...q, version: q.version + 1 }));
+    const replacement = { ...pool.questions.find(({ id }) => id === gone)!, id: `${topicOf.get(gone)}z`, words: 'New?' };
+    expect(fitsPool(full, { ...pool, questions: [...now, replacement] })).toBe(true);
+  });
+
+  it('refuses neighbours from one topic', () => {
     const sorted = [...mastery.questions].sort();
     expect(swap(['mastery', 'questions'], sorted)).toBe(false);
   });
@@ -191,7 +245,8 @@ describe('carrying on', () => {
   });
 });
 
-it('tells one deal from another, whatever was answered', () => {
+it('tells one deal from another, and one choice of units, whatever was answered', () => {
+  expect(dealKey({ ...half, units: 'metric' })).not.toBe(dealKey(half));
   expect(dealKey(withAnswer(half, { question: half.baseline.questions[0]!, version: 1, lower: 1, upper: 2 })!)).toBe(dealKey(half));
   expect(dealKey(full)).not.toBe(dealKey(half));
 });

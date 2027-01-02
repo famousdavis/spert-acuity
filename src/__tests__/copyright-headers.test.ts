@@ -27,11 +27,11 @@ const SHARED = new Map<string, string>([
   ['src/styles/spert-frame.css', "the suite's frame, identical in every app that has it"],
 ]);
 
-/** Floor, so that an empty list cannot pass: about 90% of the 88 files in scope. */
-const MIN_FILES = 79;
+/** Floor, so that an empty list cannot pass: about 90% of the 110 files in scope. */
+const MIN_FILES = 99;
 
 /** The parts of the repository that hold source files today. */
-const CLAUSES = ['index.html', 'public', 'root-config', 'scripts', 'src-code', 'src-css', 'workflows'];
+const CLAUSES = ['api', 'index.html', 'public', 'root-config', 'scripts', 'src-code', 'src-css', 'workflows'];
 
 const CODE_EXT = new Set(['.ts', '.tsx', '.js', '.jsx', '.mjs', '.cjs']);
 
@@ -48,6 +48,7 @@ function clauseOf(path: string): string | null {
   if (path.startsWith('src/') && ext === '.css') return 'src-css';
   if (!CODE_EXT.has(ext)) return null;
   if (path.startsWith('src/')) return 'src-code';
+  if (path.startsWith('api/')) return 'api';
   if (path.startsWith('public/')) return 'public';
   if (path.startsWith('scripts/')) return 'scripts';
   return path.includes('/') ? null : 'root-config';

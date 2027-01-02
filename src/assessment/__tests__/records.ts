@@ -3,11 +3,11 @@
 // See LICENSE file in the project root for full license text.
 
 import { deal, type RandomBelow } from '../deal';
-import { inventedSource } from '../inventedPool';
+import type { Units } from '../questions';
 import { newRecord, type AcuityRecord } from '../record';
+import { pool } from './invented';
 
-export const pool = await inventedSource.questions();
-export const listOf = new Map(pool.questions.map(({ id, list }) => [id, list]));
+export const topicOf = new Map(pool.questions.map(({ id, topic }) => [id, topic]));
 
 /** Repeatable "random" numbers (mulberry32), so that a test that fails fails again. */
 export function seeded(seed: number): RandomBelow {
@@ -27,11 +27,32 @@ function number(random: RandomBelow): number {
 }
 
 /** A record as the app could have made it, with this many answers. */
-export function recordWith(answered: number, random: RandomBelow, finished = answered === 20): AcuityRecord {
-  const record = newRecord(pool.name, deal(pool.questions, random), '2027-01-12');
-  const answers = record.baseline.questions.slice(0, answered).map((question) => {
+export function recordWith(answered: number, random: RandomBelow, finished = answered === 20, units: Units = 'us'): AcuityRecord {
+  const record = newRecord(units, deal(pool.questions, random), '2027-01-12');
+  const answers = answersFor(record.baseline.questions.slice(0, answered), random);
+  return { ...record, baseline: { ...record.baseline, finished: finished ? '2027-01-13' : null, answers } };
+}
+
+const answersFor = (questions: string[], random: RandomBelow) =>
+  questions.map((question) => {
     const [lower, upper] = [number(random), number(random)].sort((a, b) => a - b) as [number, number];
     return { question, version: 1 + random(3), lower, upper };
   });
-  return { ...record, baseline: { ...record.baseline, finished: finished ? '2027-01-13' : null, answers } };
+
+/** A record as a later version could make it, with Awareness, and Mastery as far as `masteryAnswers`. */
+export function laterRecord(random: RandomBelow, units: Units, masteryAnswers = 20): AcuityRecord {
+  const record = recordWith(20, random, true, units);
+  const [a, b, c] = record.baseline.questions as [string, string, string];
+  const looks = [c, a, b].map((question) => ({ question, sure: 1 + random(8) }));
+  const { questions } = record.mastery;
+  return {
+    ...record,
+    awareness: { guess: random(21), looks, finished: '2027-01-14' },
+    mastery: {
+      questions,
+      started: '2027-01-21',
+      finished: masteryAnswers === 20 ? '2027-01-22' : null,
+      answers: answersFor(questions.slice(0, masteryAnswers), random),
+    },
+  };
 }

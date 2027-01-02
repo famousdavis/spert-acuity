@@ -4,8 +4,8 @@
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 
-import { inventedSource } from './assessment/inventedPool';
 import type { QuestionSource } from './assessment/questions';
+import { serverSource } from './assessment/serverSource';
 import { createStore } from './assessment/store';
 import AssessmentScreen from './components/assessment/AssessmentScreen';
 import { AssessmentNotices } from './components/assessment/Notices';
@@ -37,7 +37,7 @@ function useFreshScreen(place: string): void {
  * The suite's frame around the assessment and two pages. There is no router: the screen is held in memory. The address
  * after "#" is used by the skip link, and by a link that carries a person's code.
  */
-export default function App({ source = inventedSource }: { source?: QuestionSource }) {
+export default function App({ source = serverSource }: { source?: QuestionSource }) {
   const [screen, setScreen] = useState<Screen>('Assessment');
   const [store] = useState(createStore);
   const [faults, setFaults] = useState(0);
@@ -68,7 +68,7 @@ export default function App({ source = inventedSource }: { source?: QuestionSour
       </a>
       <AppHeader onHome={goHome} />
       <AppMenu screen={screen} onSelect={(next) => (next === 'Assessment' ? goHome() : openPage(next))} />
-      {onAssessment && <AssessmentNotices invented={source.invented} refused={kept.refused} />}
+      {onAssessment && <AssessmentNotices invented={assessment.invented} refused={kept.refused} />}
       <main id="main" className={onHome ? 'sf-col sf-main' : 'sf-col sf-main sf-main--capped'} data-sf="main">
         <ViewBoundary
           key={`${place} ${faults}`}

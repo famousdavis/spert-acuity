@@ -16,7 +16,9 @@
     "test:coverage": "vitest run --coverage",
     "cc": "node scripts/measure-complexity.mjs",
     "shipgate": "node scripts/shipgate.mjs",
-    "verify:sync": "node scripts/verify-sync.mjs"
+    "verify:sync": "node scripts/verify-sync.mjs",
+    "pool:copy": "node scripts/pool-copy.mjs",
+    "pool:compare": "node scripts/pool-compare.mjs"
   },
   "dependencies": {
     "react": "19.3.1",

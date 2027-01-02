@@ -2,21 +2,22 @@
 // Licensed under the GNU General Public License v3.0.
 // See LICENSE file in the project root for full license text.
 
-import { checkRecord, FORMAT, type AcuityRecord, type Answer } from './record';
+import { checkRecord, FORMAT, type AcuityRecord, type Answer, type Look, type Round } from './record';
 
 /**
  * The code is the record in one line of letters and digits, so that a double tap selects all of it and no chat program
  * takes part of it for formatting. Names and numbers use small letters and digits; the capitals are its punctuation:
  *
- *   ACU1 Z pool Z started Z finished Z baseline ids Z mastery ids Z spare lists Z answers Z check
+ *   ACU2 Z units Z the Baseline Z guess Z second looks Z Awareness finished Z Mastery Z check
  *
- * X stands between items and V between the parts of an answer. In a number, p is the decimal point and m the minus.
+ * where a round is: started Z finished Z ids Z answers. X stands between items and V between the parts of one. In a
+ * number, p is the decimal point and m the minus.
  * It is a description of the answers, not a secret, and its owner can change it. Nothing should be gated on it.
  */
 const START = `ACU${FORMAT}`;
 const CHECK_LENGTH = 8;
 
-/** A full Baseline is about 500 characters, and under 1,100 with the longest numbers. */
+/** A full Baseline is about 500 characters, everything is about 900, and under 1,800 with the longest numbers. */
 const MOST_CHARACTERS = 4000;
 
 /** In a link, the code follows this. A browser does not send what comes after "#" to the server. */
@@ -47,58 +48,95 @@ function readAnswer(text: string, question: string | undefined) {
   return { question, version: Number(version), lower: readNumber(lower), upper: readNumber(upper) };
 }
 
-export function writeCode({ pool, baseline, mastery, spare }: AcuityRecord): string {
-  const body = [
-    START,
-    pool,
-    writeDay(baseline.started),
-    writeDay(baseline.finished),
-    baseline.questions.join('X'),
-    mastery.questions.join('X'),
-    spare.join('X'),
-    baseline.answers.map(writeAnswer).join('X'),
-    '',
-  ].join('Z');
+const writeRound = ({ started, finished, questions, answers }: Round) => [
+  writeDay(started),
+  writeDay(finished),
+  questions.join('X'),
+  answers.map(writeAnswer).join('X'),
+];
+function readRound([started = '', finished = '', ids, answers]: string[]) {
+  const questions = readList(ids);
+  return {
+    questions,
+    started: readDay(started),
+    finished: readDay(finished),
+    answers: readList(answers).map((answer, i) => readAnswer(answer, questions[i])),
+  };
+}
+
+const writeLook = ({ question, sure }: Look) => `${question}V${sure}`;
+function readLook(text: string) {
+  const [question, sure] = text.split('V');
+  return { question, sure: Number(sure) };
+}
+
+/** Closes each section with a Z, and adds the check. */
+function seal(sections: (string | number)[]): string {
+  const body = sections.map((section) => `${section}Z`).join('');
   return body + check(body);
+}
+
+export function writeCode({ units, baseline, awareness, mastery }: AcuityRecord): string {
+  const { guess, looks, finished } = awareness;
+  const middle = [guess ?? '', looks.map(writeLook).join('X'), writeDay(finished)];
+  return seal([START, units, ...writeRound(baseline), ...middle, ...writeRound(mastery)]);
+}
+
+/**
+ * What 0.4.0 wrote: ACU1 Z pool Z started Z finished Z baseline ids Z mastery ids Z spare lists Z answers Z check. Its
+ * pool and spare lists are not kept, so they are passed through for the comparison with the code that was read.
+ */
+function writeFormat1({ baseline, mastery }: AcuityRecord, pool: string, spare: string): string {
+  const [started, finished, ids, answers] = writeRound(baseline) as [string, string, string, string];
+  return seal(['ACU1', pool, started, finished, ids, mastery.questions.join('X'), spare, answers]);
+}
+
+/** Splits a code into its record and the one way that record is written. Null if the record is not a good one. */
+function open(code: string): { record: AcuityRecord; written: string } | null {
+  const sections = code.split('Z');
+  if (code.startsWith(START)) {
+    const [, units, a = '', b = '', c = '', d = '', guess = '', looks, finished = '', ...rest] = sections;
+    const awareness = {
+      guess: guess === '' ? null : Number(guess),
+      looks: readList(looks).map(readLook),
+      finished: readDay(finished),
+    };
+    const baseline = readRound([a, b, c, d]);
+    const record = checkRecord({ format: FORMAT, units, baseline, awareness, mastery: readRound(rest) });
+    return record && { record, written: writeCode(record) };
+  }
+  const [, pool = '', started = '', finished = '', ids = '', mastery = '', spare = '', answers = ''] = sections;
+  const baseline = readRound([started, finished, ids, answers]);
+  const record = checkRecord({ format: 1, baseline, mastery: readRound(['', '', mastery, '']) });
+  return record && { record, written: writeFormat1(record, pool, spare) };
 }
 
 /** How every code begins, of this version or another. */
 const ANY_START = /ACU\d+Z/g;
-/** A whole code of this version: eight sections, each closed by a Z, and then the check, whose length is known. */
-const WHOLE = new RegExp(`${START}Z(?:[^Z]*Z){7}[0-9a-f]{${CHECK_LENGTH}}`);
+/** A whole code: its sections, each closed by a Z, and then the check, whose length is known. */
+const WHOLE = new RegExp(`(?:${START}Z(?:[^Z]*Z){12}|ACU1Z(?:[^Z]*Z){7})[0-9a-f]{${CHECK_LENGTH}}`, 'g');
 
 /**
  * Finds the code in what a person pasted: a link, a mail with words and ">" round it, or the code alone. Everything in a
- * code is a letter or a digit, so whatever else stands in it came from copying. Null if there is none, or more than one.
+ * code is a letter or a digit, so whatever else stands in it came from copying. The same code twice counts as one. Null
+ * if there is none, or if there are two that differ, or a part of another.
  */
 function find(text: string): string | null {
   const letters = text.replace(/[^0-9A-Za-z]/g, '');
-  if (letters.match(ANY_START)?.length !== 1) return null;
-  return WHOLE.exec(letters)?.[0] ?? null;
+  const whole = letters.match(WHOLE) ?? [];
+  const begun = letters.match(ANY_START)?.length ?? 0;
+  return whole.length === begun && new Set(whole).size === 1 ? whole[0]! : null;
 }
 
-/** Reads a code from anywhere. Gives the record it holds, checked field by field, or null. */
+/** Reads a code from anywhere, of this version or of 0.4.0. Gives the record it holds, checked field by field, or null. */
 export function readCode(text: string): AcuityRecord | null {
   if (text.length > 10 * MOST_CHARACTERS) return null;
   const code = find(text);
   if (code === null || code.length > MOST_CHARACTERS) return null;
   if (check(code.slice(0, -CHECK_LENGTH)) !== code.slice(-CHECK_LENGTH)) return null;
-  const [, pool, started = '', finished = '', baseline, mastery, spare, answers] = code.split('Z');
-  const questions = readList(baseline);
-  const record = checkRecord({
-    format: FORMAT,
-    pool,
-    baseline: {
-      questions,
-      started: readDay(started),
-      finished: readDay(finished),
-      answers: readList(answers).map((answer, i) => readAnswer(answer, questions[i])),
-    },
-    mastery: { questions: readList(mastery), started: null, finished: null, answers: [] },
-    spare: readList(spare),
-  });
+  const opened = open(code);
   // A record has one spelling, and every other way to write it is refused.
-  return record && writeCode(record) === code ? record : null;
+  return opened?.written === code ? opened.record : null;
 }
 
 export function linkTo(code: string, { origin, pathname }: Pick<Location, 'origin' | 'pathname'>): string {
