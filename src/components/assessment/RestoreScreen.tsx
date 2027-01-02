@@ -2,7 +2,7 @@
 // Licensed under the GNU General Public License v3.0.
 // See LICENSE file in the project root for full license text.
 
-import { useRef, useState, type ChangeEvent, type FormEvent } from 'react';
+import { useLayoutEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
 
 import { readCode } from '../../assessment/code';
 import { fitsPool, type AcuityRecord } from '../../assessment/record';
@@ -15,18 +15,23 @@ import Waiting from './Waiting';
 const MOST_BYTES = 20_000;
 
 export default function RestoreScreen({ assessment, code }: { assessment: Assessment; code: string }) {
-  const { load, loading, wouldReplace, restore, goHome } = assessment;
+  const { loadHere, loading, wouldReplace, restore, goHome } = assessment;
   const picker = useRef<HTMLInputElement>(null);
   const [text, setText] = useState(code);
   const [unreadable, setUnreadable] = useState(0);
   const [found, setFound] = useState<AcuityRecord | null>(null);
 
+  // The form is gone, and the focus with it. It goes on from the heading, as on a new screen.
+  useLayoutEffect(() => {
+    if (found) document.querySelector<HTMLElement>('main h1')?.focus();
+  }, [found]);
+
   async function read() {
     const record = readCode(text);
     if (!record) return setUnreadable(unreadable + 1);
     setUnreadable(0);
-    const pool = await load();
-    // The code may be good. Only the questions can tell, and they did not load.
+    const pool = await loadHere();
+    // The questions did not load, and the code may be good; or the person has gone elsewhere.
     if (!pool) return;
     if (!fitsPool(record, pool)) return setUnreadable(unreadable + 1);
     if (wouldReplace(record)) setFound(record);
@@ -90,7 +95,7 @@ export default function RestoreScreen({ assessment, code }: { assessment: Assess
               </p>
             )}
           </div>
-          {loading === 'failed' && <Waiting loading="failed" failed={QUESTIONS_FAILED} onRetry={() => void read()} />}
+          <Waiting loading={loading} failed={QUESTIONS_FAILED} onRetry={() => void read()} />
           <div className="actions">
             <button type="submit" className="btn btn-main">
               Restore

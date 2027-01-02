@@ -14,16 +14,21 @@ export function Notice({ tone, id, children }: { tone: Tone; id?: string; childr
   );
 }
 
-/** The frame's notices, between the menu and the screen, on every screen of the assessment. */
+/**
+ * The frame's notices, between the menu and the screen, on every screen of the assessment. The region round them is
+ * always there, so that a screen reader is told when one comes in the middle of a sitting.
+ */
 export function AssessmentNotices({ invented, refused }: { invented: boolean; refused: boolean }) {
   return (
-    <div className="sf-col sf-notices" data-sf="notices">
-      {refused && (
-        <Notice tone="caution">
-          This browser won't keep your answers. Finish in one sitting, and save your code at the end.
-        </Notice>
-      )}
-      {invented && <Notice tone="info">These are test questions. Their true values are made up.</Notice>}
+    <div aria-live="polite">
+      <div className="sf-col sf-notices" data-sf="notices">
+        {refused && (
+          <Notice tone="caution">
+            This browser won't keep your answers. Finish in one sitting, and save your code at the end.
+          </Notice>
+        )}
+        {invented && <Notice tone="info">These are test questions. Their true values are made up.</Notice>}
+      </div>
     </div>
   );
 }

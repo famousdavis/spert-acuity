@@ -19,7 +19,11 @@ const HOLDS =
   "This browser already holds answers. Restoring replaces them, and they can't be brought back without their own code.";
 
 const keep = (record: unknown) => localStorage.setItem(RECORD_KEY, JSON.stringify(record));
-const paste = (code: string) => fireEvent.change(screen.getByRole('textbox', { name: 'Paste your code' }), { target: { value: code } });
+function paste(code: string) {
+  const box = screen.getByRole('textbox', { name: 'Paste your code' });
+  box.focus();
+  fireEvent.change(box, { target: { value: code } });
+}
 const pasted = () => screen.getByRole<HTMLTextAreaElement>('textbox', { name: 'Paste your code' }).value;
 const alert = () => text(within(main()).queryByRole('alert'));
 async function restore(code: string) {
@@ -174,6 +178,10 @@ describe('restoring where there are answers already', () => {
     expect(stored()).toEqual(mine);
   });
 
+  it('puts the focus on the heading, where the form was', () => {
+    expect(document.activeElement).toBe(screen.getByRole('heading', { level: 1 }));
+  });
+
   it('"Keep what is here" changes nothing', async () => {
     await press('Keep what is here');
     expect(heading()).toBe('Your assessment');
@@ -232,6 +240,21 @@ describe('restoring', () => {
     expect(stored()).toEqual(mine);
     paste('x');
     expect(alert()).toBe('');
+  });
+
+  it('says that it is loading, and does not bring back someone who has left', async () => {
+    let arrive = () => {};
+    const questions = () => new Promise<Awaited<ReturnType<typeof inventedSource.questions>>>((ready) => {
+      arrive = () => ready(inventedSource.questions());
+    });
+    await open({ ...inventedSource, questions });
+    await restore(writeCode(mine));
+    expect(text(within(main()).getByRole('status'))).toBe('Loading…');
+    fireEvent.click(screen.getByRole('button', { name: 'About' }));
+    arrive();
+    await settle();
+    expect(heading()).toBe('About SPERT® Acuity');
+    expect(localStorage).toHaveLength(0);
   });
 
   it('does not blame a good code when the questions do not load', async () => {

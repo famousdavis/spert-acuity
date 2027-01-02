@@ -217,6 +217,32 @@ describe('two tabs', () => {
     expect(stored().baseline.answers[19]).toMatchObject({ lower: 1, upper: 2 });
   });
 
+  it('leave a question when the other tab restores another record that is not finished either', async () => {
+    await open();
+    await begin();
+    await answer(1, 2);
+    inAnotherTab(() => write(recordWith(7, seeded(21))));
+    expect(heading()).toBe('Your assessment');
+    expect(text(main())).toContain('Baseline: 7 of 20 answered.');
+  });
+
+  it('do not call a result failed while the true values of another record are on their way', async () => {
+    write(recordWith(20, seeded(22)));
+    const waiting: (() => void)[] = [];
+    await open({
+      ...inventedSource,
+      trueValues: (ids) => new Promise((ready) => waiting.push(() => ready(inventedSource.trueValues(ids)))),
+    });
+    await press('See your result');
+    await act(async () => waiting.shift()!());
+    expect(text(main())).toContain('of your 20 ranges held the true value.');
+    inAnotherTab(() => write(recordWith(20, seeded(23))));
+    expect(text(main())).not.toContain("couldn't be loaded");
+    expect(text(within(main()).getByRole('status'))).toBe('Loading…');
+    await act(async () => waiting.shift()!());
+    expect(text(main())).toContain('of your 20 ranges held the true value.');
+  });
+
   it('cannot change a final answer even before this tab has heard of it', async () => {
     await open();
     await sit(() => [1, 2]);
@@ -406,6 +432,21 @@ describe('the notices', () => {
     expect(notices()).toEqual([TEST_QUESTIONS]);
   });
 
+  it('are announced when they come: a browser that begins to refuse in the middle of a sitting', async () => {
+    await open({ ...inventedSource, invented: false });
+    await begin();
+    const region = document.querySelector('[data-sf="notices"]')!.closest('[aria-live="polite"]')!;
+    expect(text(region)).toBe('');
+    // The part that is not drawn while it is empty stands inside the region, or its first words would not be heard.
+    expect(region.getAttribute('data-sf')).toBeNull();
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new DOMException('full', 'QuotaExceededError');
+    });
+    type('Low', '1');
+    expect(text(region)).toBe(REFUSED);
+    expect(region.isConnected).toBe(true);
+  });
+
   it('are gone once the questions are real', async () => {
     await open({ ...inventedSource, invented: false });
     expect(notices()).toEqual([]);
@@ -491,16 +532,37 @@ describe('when something fails', () => {
     expect(text(main())).toContain('of your 20 ranges held the true value.');
   });
 
-  it('says that it is loading, and someone who leaves meanwhile has not begun', async () => {
+  /** Questions that come when they are told to. */
+  function slow() {
     let arrive = () => {};
-    const source = { ...inventedSource, questions: () => new Promise<typeof pool>((ready) => (arrive = () => ready(pool))) };
+    const questions = vi.fn(() => new Promise<typeof pool>((ready) => (arrive = () => ready(pool))));
+    return { ...inventedSource, questions, arrive: () => act(async () => arrive()) };
+  }
+
+  it.each([
+    ['home', () => fireEvent.click(screen.getByRole('link', { name: 'SPERT® Acuity' })), 'Your assessment'],
+    ['to About', () => fireEvent.click(screen.getByRole('button', { name: 'About' })), 'About SPERT® Acuity'],
+    ['to the changelog', () => fireEvent.click(screen.getByRole('button', { name: /^Version/ })), 'Changelog'],
+  ])('says that it is loading after Begin, and someone who goes %s meanwhile has not begun', async (_, leave, there) => {
+    const source = slow();
     await open(source);
     await begin();
-    fireEvent.click(screen.getByRole('link', { name: 'SPERT® Acuity' }));
-    arrive();
-    await settle();
-    expect(heading()).toBe('Your assessment');
+    expect(text(within(main()).getByRole('status'))).toBe('Loading…');
+    leave();
+    await source.arrive();
+    expect(heading()).toBe(there);
     expect(localStorage).toHaveLength(0);
+  });
+
+  it('asks for the questions once, however often Begin is pressed', async () => {
+    const source = slow();
+    await open(source);
+    await begin();
+    await press('Begin');
+    await source.arrive();
+    expect(heading()).toBe('Question 1 of 20');
+    await answer(1, 2);
+    expect(source.questions).toHaveBeenCalledTimes(1);
   });
 
   it('shows "Loading…" under the heading while a question is on its way', async () => {
@@ -521,6 +583,23 @@ describe('when something fails', () => {
     await begin();
     expect(localStorage.getItem('spertacuity-record-unreadable')).toBe(kept);
     expect(heading()).toBe('Question 1 of 20');
+  });
+
+  it('a stored record that cannot be read is not reported over a sitting that goes on in memory', async () => {
+    localStorage.setItem(RECORD_KEY, '{"format":2}');
+    const real = Storage.prototype.setItem;
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (this: Storage, key, value) {
+      if (key === 'spertacuity-record-unreadable') throw new DOMException('full', 'QuotaExceededError');
+      real.call(this, key, value);
+    });
+    await open();
+    await begin();
+    await answer(1, 2);
+    expect(notices()).toContain(REFUSED);
+    fireEvent.click(screen.getByRole('link', { name: 'SPERT® Acuity' }));
+    expect(text(main())).toContain('Baseline: 1 of 20 answered.');
+    expect(text(main())).not.toContain("can't be read");
+    expect(localStorage.getItem(RECORD_KEY)).toBe('{"format":2}');
   });
 
   it('a stored record of other questions is reported too, once the questions are known', async () => {

@@ -106,31 +106,33 @@ function Shown({ outcome: { result, finding, rows }, record }: { outcome: Outcom
   );
 }
 
-type Values = { state: 'loading' | 'failed' } | { state: 'ready'; values: TrueValue[] };
+/** `ids` says which questions this is about. What came for another record is not an answer for this one. */
+type Values = { ids: string; state: 'loading' | 'failed' } | { ids: string; state: 'ready'; values: TrueValue[] };
 
 /** Asks for the true values of the answered questions, and for nothing else. They are never kept. */
 function useTrueValues(source: QuestionSource, record: AcuityRecord) {
   const [asked, setAsked] = useState(0);
-  const [values, setValues] = useState<Values>({ state: 'loading' });
   const ids = record.baseline.questions.join(' ');
+  const [values, setValues] = useState<Values>({ ids, state: 'loading' });
   useEffect(() => {
     let current = true;
     source.trueValues(ids.split(' ')).then(
-      (loaded) => current && setValues({ state: 'ready', values: loaded }),
-      () => current && setValues({ state: 'failed' }),
+      (loaded) => current && setValues({ ids, state: 'ready', values: loaded }),
+      () => current && setValues({ ids, state: 'failed' }),
     );
     return () => {
       current = false;
     };
   }, [source, ids, asked]);
   const retry = () => {
-    setValues({ state: 'loading' });
+    setValues({ ids, state: 'loading' });
     setAsked(asked + 1);
   };
-  return { values, retry };
+  const current: Values = values.ids === ids ? values : { ids, state: 'loading' };
+  return { values: current, retry };
 }
 
-/** Null if the true values do not fit the answers: a reply that cannot be scored is a reply that did not come. */
+/** Null if the true values that came for these questions cannot be scored. The person is then told that they did not load. */
 function tryOutcome(...args: Parameters<typeof outcomeOf>): Outcome | null {
   try {
     return outcomeOf(...args);

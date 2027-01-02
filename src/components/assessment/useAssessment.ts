@@ -38,20 +38,24 @@ function stillOpen(step: Step, record: AcuityRecord | null): Step {
 
 export type Loading = 'loading' | 'failed' | null;
 
-/** The questions, asked for once and only when they are needed. */
+/** The questions, asked for only when they are needed, and once: a second caller waits for the same answer. */
 function useQuestions(source: QuestionSource) {
   const [pool, setPool] = useState<Pool | null>(null);
   const [loading, setLoading] = useState<Loading>(null);
+  const loaded = useRef<Pool | null>(null);
+  const asked = useRef<Promise<Pool> | null>(null);
 
   async function load(): Promise<Pool | null> {
-    if (pool) return pool;
+    if (loaded.current) return loaded.current;
     setLoading('loading');
     try {
-      const loaded = await source.questions();
-      setPool(loaded);
+      asked.current ??= source.questions();
+      loaded.current = await asked.current;
+      setPool(loaded.current);
       setLoading(null);
-      return loaded;
+      return loaded.current;
     } catch {
+      asked.current = null;
       setLoading('failed');
       return null;
     }
@@ -73,6 +77,13 @@ export function useAssessment(source: QuestionSource, store: Store, onStep: () =
     forgetFailure();
     setWanted(next);
     onStep();
+  }
+
+  /** Loads the questions for the screen the person is on. Null if that fails, or if they have gone elsewhere meanwhile. */
+  async function loadHere(): Promise<Pool | null> {
+    const before = moves.current;
+    const loaded = await load();
+    return moves.current === before ? loaded : null;
   }
 
   const misfit = pool !== null && record !== null && !fitsPool(record, pool);
@@ -107,7 +118,12 @@ export function useAssessment(source: QuestionSource, store: Store, onStep: () =
     questions: misfit || !pool ? null : pool.questions,
     loading,
     load,
+    loadHere,
     goHome: () => go(HOME),
+    /** The person opens a page outside the assessment. */
+    leave: () => {
+      moves.current += 1;
+    },
     start: () => go({ at: 'before the first question' }),
     openRestore: () => go({ at: 'restore', code: '' }),
     seeResult: () => {
@@ -116,10 +132,9 @@ export function useAssessment(source: QuestionSource, store: Store, onStep: () =
     },
 
     async begin(): Promise<void> {
-      const before = moves.current;
-      const loaded = await load();
+      const loaded = await loadHere();
       // Someone who has gone elsewhere while the questions loaded has not begun.
-      if (!loaded || moves.current !== before) return;
+      if (!loaded) return;
       store.begin(newRecord(loaded.name, deal(loaded.questions), today()));
       const now = store.get().record;
       if (now && now.baseline.finished === null) carryOn(now);

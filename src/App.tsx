@@ -43,7 +43,7 @@ export default function App({ source = inventedSource }: { source?: QuestionSour
   const [faults, setFaults] = useState(0);
   const showAssessment = useCallback(() => setScreen('Assessment'), []);
   const assessment = useAssessment(source, store, showAssessment);
-  const { step, kept, goHome } = assessment;
+  const { step, kept, goHome, leave } = assessment;
   const onAssessment = screen === 'Assessment';
   const asking = onAssessment && step.at === 'question';
   const place = onAssessment ? `${step.at} ${step.at === 'question' ? step.index : ''}` : screen;
@@ -54,7 +54,11 @@ export default function App({ source = inventedSource }: { source?: QuestionSour
   }, []);
   useFreshScreen(place);
 
-  const openChangelog = () => setScreen('Changelog');
+  const openPage = (page: Screen) => {
+    leave();
+    setScreen(page);
+  };
+  const openChangelog = () => openPage('Changelog');
   const onHome = onAssessment && step.at === 'home';
 
   return (
@@ -63,7 +67,7 @@ export default function App({ source = inventedSource }: { source?: QuestionSour
         Skip to main content
       </a>
       <AppHeader onHome={goHome} />
-      <AppMenu screen={screen} onSelect={(next) => (next === 'Assessment' ? goHome() : setScreen(next))} />
+      <AppMenu screen={screen} onSelect={(next) => (next === 'Assessment' ? goHome() : openPage(next))} />
       {onAssessment && <AssessmentNotices invented={source.invented} refused={kept.refused} />}
       <main id="main" className={onHome ? 'sf-col sf-main' : 'sf-col sf-main sf-main--capped'} data-sf="main">
         <ViewBoundary

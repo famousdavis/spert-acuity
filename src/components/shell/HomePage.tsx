@@ -46,7 +46,8 @@ function Progress({ record, assessment }: { record: AcuityRecord | null; assessm
 /** The home screen: the frame's Welcome panel, with what this person has done so far. */
 export default function HomePage({ assessment, restored }: { assessment: Assessment; restored: boolean }) {
   const { kept, openRestore } = assessment;
-  const news = restored || kept.unreadable;
+  // With a record in memory there is nothing to restore: the unreadable one only waits for room to be copied aside.
+  const news = restored || (kept.unreadable && !kept.record);
   return (
     <>
       <HeadingRow describedBy={news ? 'home-news' : undefined}>Your assessment</HeadingRow>

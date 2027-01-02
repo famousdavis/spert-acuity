@@ -33,11 +33,14 @@ export default function BeforeYouStart({ assessment }: { assessment: Assessment 
         {loading === 'failed' ? (
           <Waiting loading={loading} failed={QUESTIONS_FAILED} onRetry={() => void begin()} />
         ) : (
-          <div className="actions">
-            <button type="button" className="btn btn-main" onClick={() => void begin()}>
-              Begin
-            </button>
-          </div>
+          <>
+            <div className="actions">
+              <button type="button" className="btn btn-main" onClick={() => void begin()}>
+                Begin
+              </button>
+            </div>
+            <Waiting loading={loading} failed={QUESTIONS_FAILED} onRetry={() => void begin()} />
+          </>
         )}
       </div>
     </>
