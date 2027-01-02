@@ -103,6 +103,9 @@ function answeredByBoth(mine: AcuityRecord, theirs: AcuityRecord): AcuityRecord 
  * Once the browser has refused to store something, this tab is ahead of the stored copy, and goes on from its own. It
  * still looks at the stored one each time. If that has changed since this tab last saw it, another tab has written, and
  * the two are brought together as `answeredByBoth` says.
+ *
+ * A refused tab can lose what it alone holds: everything since the refusal if it closes, or if another tab has stored a
+ * final record or another deal; and its own change to an answer that another tab has stored again.
  */
 export function createStore() {
   let kept = EMPTY;

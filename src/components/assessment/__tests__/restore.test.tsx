@@ -6,8 +6,8 @@ import { cleanup, fireEvent, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { writeCode } from '../../../assessment/code';
-import { inventedSource } from '../../../assessment/inventedPool';
 import { RECORD_KEY, TYPING_KEY } from '../../../assessment/store';
+import { inventedSource } from '../../../assessment/__tests__/invented';
 import { recordWith, seeded } from '../../../assessment/__tests__/records';
 import { answer, begin, heading, main, open, press, settle, sit, stored, text, type } from './sitting';
 
@@ -219,17 +219,15 @@ describe('restoring', () => {
   });
 
   const body = writeCode(theirs);
-  const foreign = { ...theirs, pool: 'other1' };
   const unknown = { ...theirs, mastery: { ...theirs.mastery, questions: ['t99a', ...theirs.mastery.questions.slice(1)] } };
   it.each([
     ['nothing', ''],
     ['a code cut short', body.slice(0, -1)],
     ['a code with a letter changed', body.replace('V', 'X')],
-    ['a code from a newer version', body.replace('ACU1', 'ACU2')],
-    ['a code for other questions', writeCode(foreign)],
+    ['a code from a newer version', body.replace('ACU2', 'ACU3')],
     ['a code with an unknown question', writeCode(unknown)],
     ['markup', '<img src=x onerror=alert(1)>'],
-    ['far too much', 'ACU1'.repeat(20_000)],
+    ['far too much', 'ACU2'.repeat(20_000)],
   ])('%s says that it cannot be read, and changes nothing', async (_, code) => {
     keep(mine);
     await open();

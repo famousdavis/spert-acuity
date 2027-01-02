@@ -5,12 +5,14 @@
 import { act, cleanup, fireEvent, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { inventedSource } from '../../../assessment/inventedPool';
+import { writeCode } from '../../../assessment/code';
+import type { Question } from '../../../assessment/questions';
 import { fitsPool } from '../../../assessment/record';
 import { RECORD_KEY, TYPING_KEY } from '../../../assessment/store';
-import { pool, recordWith, seeded } from '../../../assessment/__tests__/records';
+import { inventedSource, pool, realSource, trueValuesIn } from '../../../assessment/__tests__/invented';
+import { recordWith, seeded } from '../../../assessment/__tests__/records';
 import {
-  answer, begin, box, counted, heading, main, open, paragraphs, press, settle, sit, stored, text, type,
+  answer, begin, box, choose, counted, heading, main, open, paragraphs, press, settle, sit, stored, text, type,
 } from './sitting';
 
 const notices = () => [...document.querySelectorAll('[data-sf="notices"] p')].map(text);
@@ -42,6 +44,7 @@ describe('a sitting', () => {
   it('deals when it begins, and not before', async () => {
     await open();
     await press('Start the Baseline');
+    choose('metric');
     expect(localStorage).toHaveLength(0);
     await press('Begin');
     expect(heading()).toBe('Question 1 of 20');
@@ -89,6 +92,7 @@ describe('a sitting', () => {
     expect(notices()).toEqual([REFUSED, TEST_QUESTIONS]);
     await press('Start the Baseline');
     expect(text(main())).not.toContain('kept in this browser');
+    choose('us');
     await press('Begin');
     for (let n = 1; n <= 20; n += 1) {
       expect(heading()).toBe(`Question ${n} of 20`);
@@ -165,15 +169,15 @@ describe('the true values', () => {
     const ids = stored().baseline.questions;
     expect(source.trueValues.mock.calls).toEqual([[ids]]);
 
-    const values = (await inventedSource.trueValues(ids)).map(({ trueValue }) => trueValue);
+    const values = (await trueValuesIn('us', ids)).map(({ trueValue }) => trueValue);
     const numbers = (value: unknown): number[] =>
       typeof value === 'number' ? [value] : value && typeof value === 'object' ? Object.values(value).flatMap(numbers) : [];
     const kept = Object.keys(localStorage).flatMap((key) => numbers(JSON.parse(localStorage.getItem(key)!)));
     expect(kept).toHaveLength(1 + 20 * 3);
-    expect(kept.filter((number) => number !== 1 && values.includes(number))).toEqual([]);
+    expect(kept.filter((number) => number > 2 && values.includes(number))).toEqual([]);
     expect(localStorage.getItem(RECORD_KEY)).not.toMatch(/score|hits|verdict|factor|true|span|scale/i);
     const code = screen.getByRole<HTMLTextAreaElement>('textbox', { name: 'Save your code' }).value;
-    expect(code.split('Z')[7]?.split('X').map((part) => part.split('V').length)).toEqual(Array(20).fill(3));
+    expect(code.split('Z')[5]?.split('X').map((part) => part.split('V').length)).toEqual(Array(20).fill(3));
   });
 
   it('are asked for again on each visit to the result', async () => {
@@ -259,6 +263,7 @@ describe('two tabs', () => {
   it('deal nothing new when the other tab began, and finished, while this one read the instructions', async () => {
     await open();
     await press('Start the Baseline');
+    choose('us');
     const record = recordWith(20, seeded(8));
     write(record);
     await press('Begin');
@@ -280,10 +285,11 @@ describe('two tabs', () => {
 
 describe('the boxes', () => {
   /** Opens the first question, with everything about it known but its words. */
-  const openWith = async (look: Partial<(typeof pool.questions)[number]>) => {
+  const openWith = async (asked: Partial<Question>) => {
+    const look = { decimals: false, ...asked };
     await open({
       ...inventedSource,
-      questions: async () => ({ ...pool, questions: pool.questions.map((question) => ({ ...question, ...look })) }),
+      questions: async () => ({ ...pool, questions: pool.questions.map((question) => ({ ...question, ...look, us: { ...question.us, ...look } })) }),
     });
     await begin();
   };
@@ -403,6 +409,7 @@ describe('the focus', () => {
     const onHeading = () => document.activeElement === screen.getByRole('heading', { level: 1 });
     await press('Start the Baseline');
     expect(onHeading()).toBe(true);
+    choose('us');
     await press('Begin');
     expect(onHeading()).toBe(true);
     expect(document.activeElement?.getAttribute('aria-describedby')).toBe(main().querySelector('.ask-words')?.id);
@@ -433,7 +440,7 @@ describe('the notices', () => {
   });
 
   it('are announced when they come: a browser that begins to refuse in the middle of a sitting', async () => {
-    await open({ ...inventedSource, invented: false });
+    await open(realSource);
     await begin();
     const region = document.querySelector('[data-sf="notices"]')!.closest('[aria-live="polite"]')!;
     expect(text(region)).toBe('');
@@ -448,7 +455,7 @@ describe('the notices', () => {
   });
 
   it('are gone once the questions are real', async () => {
-    await open({ ...inventedSource, invented: false });
+    await open(realSource);
     expect(notices()).toEqual([]);
   });
 });
@@ -458,11 +465,12 @@ describe('when something fails', () => {
   const NO_VALUES =
     "Your result can't be shown yet, because the true values couldn't be loaded. Check your connection, then try again.";
   const fail = () => Promise.reject(new Error('offline'));
-  const alert = () => text(within(main()).getByRole('alert'));
+  /** What the screen's alerts say together. Some stand empty until there is something to say. */
+  const alert = () => within(main()).getAllByRole('alert').map(text).join('');
 
   it('the questions, at the start: nothing is dealt until they load', async () => {
     const source = counted();
-    source.questions.mockImplementationOnce(fail);
+    source.questions.mockImplementationOnce(fail).mockImplementationOnce(fail);
     await open(source);
     await begin();
     expect(heading()).toBe('Before you start');
@@ -478,7 +486,7 @@ describe('when something fails', () => {
     await answer(1, 2);
     const before = localStorage.getItem(RECORD_KEY);
     const source = counted();
-    source.questions.mockImplementationOnce(fail);
+    source.questions.mockImplementationOnce(fail).mockImplementationOnce(fail);
     await reload(source);
     await press('Continue the Baseline');
     expect(heading()).toBe('Question 2 of 20');
@@ -495,7 +503,7 @@ describe('when something fails', () => {
     await begin();
     fireEvent.click(screen.getByRole('link', { name: 'SPERT® Acuity' }));
     await press('Start the Baseline');
-    expect(within(main()).queryByRole('alert')).toBeNull();
+    expect(alert()).toBe('');
     expect(within(main()).getByRole('button', { name: 'Begin' })).toBeDefined();
   });
 
@@ -524,7 +532,7 @@ describe('when something fails', () => {
     await sit(() => [1, 2]);
     await press('See my result');
     const source = counted();
-    source.questions.mockImplementationOnce(fail);
+    source.questions.mockImplementationOnce(fail).mockImplementationOnce(fail);
     await reload(source);
     await press('See your result');
     expect(alert()).toBe(NO_QUESTIONS);
@@ -554,6 +562,40 @@ describe('when something fails', () => {
     expect(localStorage).toHaveLength(0);
   });
 
+  it('a failure that comes after the person has left is not told on the screen they are on', async () => {
+    let fail_ = () => {};
+    await open({ ...inventedSource, questions: () => new Promise<typeof pool>((_, no) => (fail_ = () => no(new Error('offline')))) });
+    await begin();
+    fireEvent.click(screen.getByRole('link', { name: 'SPERT® Acuity' }));
+    await press('Start the Baseline');
+    await act(async () => fail_());
+    expect(alert()).toBe('');
+    expect(within(main()).getByRole('button', { name: 'Begin' })).toBeDefined();
+  });
+
+  it('a code opened while the questions load is not pulled away by Begin', async () => {
+    const source = slow();
+    await open(source);
+    await begin();
+    window.history.replaceState(null, '', `/#code=${writeCode(recordWith(20, seeded(31)))}`);
+    fireEvent(window, new HashChangeEvent('hashchange'));
+    await source.arrive();
+    expect(heading()).toBe('Restore your answers');
+    expect(localStorage).toHaveLength(0);
+  });
+
+  it('the questions, when the app opens: the home screen says nothing, and asks again when they are needed', async () => {
+    const source = counted();
+    source.questions.mockImplementationOnce(fail);
+    await open(source);
+    expect(text(main())).not.toContain("couldn't be loaded");
+    expect(notices()).toEqual([]);
+    await begin();
+    expect(heading()).toBe('Question 1 of 20');
+    expect(source.questions).toHaveBeenCalledTimes(2);
+    expect(notices()).toEqual([TEST_QUESTIONS]);
+  });
+
   it('asks for the questions once, however often Begin is pressed', async () => {
     const source = slow();
     await open(source);
@@ -574,7 +616,7 @@ describe('when something fails', () => {
     expect(text(within(main()).getByRole('status'))).toBe('Loading…');
   });
 
-  it.each(['{"format":2}', 'nonsense'])('a stored record that reads %s is reported, and is copied before a new one is written', async (kept) => {
+  it.each(['{"format":3}', 'nonsense'])('a stored record that reads %s is reported, and is copied before a new one is written', async (kept) => {
     localStorage.setItem(RECORD_KEY, kept);
     await open();
     expect(paragraphs()[0]).toBe(
@@ -586,7 +628,7 @@ describe('when something fails', () => {
   });
 
   it('a stored record that cannot be read is not reported over a sitting that goes on in memory', async () => {
-    localStorage.setItem(RECORD_KEY, '{"format":2}');
+    localStorage.setItem(RECORD_KEY, '{"format":3}');
     const real = Storage.prototype.setItem;
     vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (this: Storage, key, value) {
       if (key === 'spertacuity-record-unreadable') throw new DOMException('full', 'QuotaExceededError');
@@ -599,16 +641,16 @@ describe('when something fails', () => {
     fireEvent.click(screen.getByRole('link', { name: 'SPERT® Acuity' }));
     expect(text(main())).toContain('Baseline: 1 of 20 answered.');
     expect(text(main())).not.toContain("can't be read");
-    expect(localStorage.getItem(RECORD_KEY)).toBe('{"format":2}');
+    expect(localStorage.getItem(RECORD_KEY)).toBe('{"format":3}');
   });
 
   it('a stored record of other questions is reported too, once the questions are known', async () => {
     await open();
     await begin();
-    localStorage.setItem(RECORD_KEY, JSON.stringify({ ...stored(), pool: 'another' }));
+    const other = JSON.stringify(stored()).replaceAll(/"t(\d\d)([ab])"/g, '"r$1$2"').replaceAll(/a"/g, '1"').replaceAll(/b"/g, '2"');
+    localStorage.setItem(RECORD_KEY, other);
     localStorage.removeItem(TYPING_KEY);
     await reload();
-    await press('Continue the Baseline');
     expect(heading()).toBe('Your assessment');
     expect(paragraphs()[0]).toContain("can't be read");
   });

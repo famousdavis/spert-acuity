@@ -4,9 +4,9 @@
 
 import { useEffect, useState } from 'react';
 
-import { showRange, showValue } from '../../assessment/numbers';
+import { device, showRange, showValue } from '../../assessment/numbers';
 import { outcomeOf, type Finding, type Outcome, type Place, type Row } from '../../assessment/outcome';
-import type { QuestionSource, TrueValue } from '../../assessment/questions';
+import { trueValueIn, type QuestionSource, type ServedValue } from '../../assessment/questions';
 import type { AcuityRecord } from '../../assessment/record';
 import HeadingRow from '../shell/HeadingRow';
 import CodeBox from './CodeBox';
@@ -16,8 +16,8 @@ import Waiting from './Waiting';
 
 const PLACE: Record<Place, string> = { in: 'In your range', above: 'Above your range', below: 'Below your range' };
 
-function timesAsWide(times: string | null): string {
-  const size = times === null ? 'more than 10 times' : `about ${times} times`;
+function timesAsWide(times: number | null): string {
+  const size = times === null ? 'more than 10 times' : `about ${device.showTenths(times)} times`;
   return `For 16 of them to hold the true value, every range would have had to be ${size} as wide.`;
 }
 
@@ -107,7 +107,7 @@ function Shown({ outcome: { result, finding, rows }, record }: { outcome: Outcom
 }
 
 /** `ids` says which questions this is about. What came for another record is not an answer for this one. */
-type Values = { ids: string; state: 'loading' | 'failed' } | { ids: string; state: 'ready'; values: TrueValue[] };
+type Values = { ids: string; state: 'loading' | 'failed' } | { ids: string; state: 'ready'; values: ServedValue[] };
 
 /** Asks for the true values of the answered questions, and for nothing else. They are never kept. */
 function useTrueValues(source: QuestionSource, record: AcuityRecord) {
@@ -150,7 +150,8 @@ interface ResultScreenProps {
 export default function ResultScreen({ assessment, source, record }: ResultScreenProps) {
   const { questions, loading, load } = assessment;
   const { values, retry } = useTrueValues(source, record);
-  const outcome = questions && values.state === 'ready' ? tryOutcome(record.baseline, questions, values.values) : null;
+  const came = values.state === 'ready' ? values.values.map((value) => trueValueIn(record.units, value)) : null;
+  const outcome = questions && came && tryOutcome(record.baseline, questions, came);
   const waiting = values.state === 'loading' ? 'loading' : 'failed';
   return (
     <>

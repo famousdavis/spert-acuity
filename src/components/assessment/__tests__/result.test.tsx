@@ -5,11 +5,10 @@
 import { cleanup } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import { inventedSource } from '../../../assessment/inventedPool';
-import { showNumber } from '../../../assessment/numbers';
+import { device } from '../../../assessment/numbers';
 import type { QuestionSource } from '../../../assessment/questions';
 import { RECORD_KEY } from '../../../assessment/store';
-import { pool } from '../../../assessment/__tests__/records';
+import { inventedSource, pool, trueValuesIn } from '../../../assessment/__tests__/invented';
 import { enough, held, HOW, JUST, NARROW, score, times, UNSETTLED, verdict, WIDE, WITHHELD } from './resultWords';
 import { heading, main, open, paragraphs, press, sit, text, type Plan } from './sitting';
 
@@ -21,8 +20,10 @@ import { heading, main, open, paragraphs, press, sit, text, type Plan } from './
  */
 const plain = (trueValue: number, spanHighest = 100): QuestionSource => ({
   ...inventedSource,
-  trueValues: async (ids) =>
-    (await inventedSource.trueValues(ids)).map(({ id }) => ({ id, trueValue, scale: 'linear', spanLowest: 0, spanHighest })),
+  trueValues: async (ids) => {
+    const figures = { trueValue, spanLowest: 0, spanHighest };
+    return ids.map((id) => ({ id, scale: 'linear', us: figures, metric: figures }));
+  },
 });
 const TOP = plain(100);
 const MIDDLE = plain(50);
@@ -138,16 +139,16 @@ describe('the list of answers', () => {
   it('has the 20 questions in the order they were asked, with the numbers in full', async () => {
     await resultOf(({ trueValue }) => [trueValue, trueValue + 1000], inventedSource);
     const ids = JSON.parse(localStorage.getItem(RECORD_KEY)!).baseline.questions as string[];
-    const values = new Map((await inventedSource.trueValues(ids)).map(({ id, trueValue }) => [id, trueValue]));
+    const values = new Map((await trueValuesIn('us', ids)).map(({ id, trueValue }) => [id, trueValue]));
     expect(text(main().querySelectorAll('h2')[1])).toBe('Your 20 ranges');
     expect(rows()).toEqual(
       ids.map((id) => {
-        const question = pool.questions.find((one) => one.id === id)!;
+        const { words, us } = pool.questions.find((one) => one.id === id)!;
         const value = values.get(id)!;
-        const show = (n: number) => showNumber(n, question.unitBeside !== 'year');
-        const unit = question.unitBeside === 'year' ? '' : ` ${question.unitBeside}`;
+        const show = (n: number) => device.show(n, us.unitBeside !== 'year');
+        const unit = us.unitBeside === 'year' ? '' : ` ${us.unitBeside}`;
         return [
-          question.words,
+          words,
           `Your range: ${show(value)} to ${show(value + 1000)}${unit}`,
           `True value: ${show(value)}${unit}`,
           'In your range',

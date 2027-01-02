@@ -8,8 +8,9 @@ import { describe, expect, it } from 'vitest';
 
 import type { AssessmentResult } from '../../scoring/assessment';
 import { findingOf, outcomeOf, placeOf } from '../outcome';
-import { pool, recordWith, seeded } from './records';
-import { inventedSource } from '../inventedPool';
+import { questionIn } from '../questions';
+import { pool, trueValuesIn } from './invented';
+import { recordWith, seeded } from './records';
 
 const result = (changes: Partial<AssessmentResult>): AssessmentResult => ({
   questionCount: 20,
@@ -29,14 +30,14 @@ describe('what a result says', () => {
   });
 
   it.each([
-    [1.0001, '1.1'],
-    [1.04, '1.1'],
-    [1.1, '1.1'],
-    [1.16, '1.2'],
-    [2.5, '2.5'],
-    [2, '2.0'],
-    [9.97, '10.0'],
-    [10, '10.0'],
+    [1.0001, 1.1],
+    [1.04, 1.1],
+    [1.1, 1.1],
+    [1.16, 1.2],
+    [2.5, 2.5],
+    [2, 2],
+    [9.97, 10],
+    [10, 10],
     [10.01, null],
     [250, null],
     [Infinity, null],
@@ -81,10 +82,11 @@ it.each([
 
 describe('the outcome of a round', () => {
   const { baseline } = recordWith(20, seeded(3));
+  const questions = pool.questions.map((question) => questionIn('us', question));
 
   it('lists the answers in the order they were asked, each with its own true value', async () => {
-    const values = await inventedSource.trueValues([...baseline.questions].sort());
-    const { rows } = outcomeOf(baseline, pool.questions, values);
+    const values = await trueValuesIn('us', [...baseline.questions].sort());
+    const { rows } = outcomeOf(baseline, questions, values);
     expect(rows.map(({ question }) => question.id)).toEqual(baseline.questions);
     expect(rows.map(({ trueValue }) => trueValue)).toEqual(
       baseline.questions.map((id) => values.find((value) => value.id === id)!.trueValue),
@@ -93,10 +95,10 @@ describe('the outcome of a round', () => {
   });
 
   it('is never made from a part of the true values or of the questions', async () => {
-    const values = await inventedSource.trueValues(baseline.questions);
-    expect(() => outcomeOf(baseline, pool.questions, values.slice(1))).toThrow(RangeError);
-    expect(() => outcomeOf(baseline, pool.questions.filter(({ id }) => id !== baseline.questions[5]), values)).toThrow(RangeError);
+    const values = await trueValuesIn('us', baseline.questions);
+    expect(() => outcomeOf(baseline, questions, values.slice(1))).toThrow(RangeError);
+    expect(() => outcomeOf(baseline, questions.filter(({ id }) => id !== baseline.questions[5]), values)).toThrow(RangeError);
     const broken = values.map((value, i) => (i === 4 ? { ...value, trueValue: NaN } : value));
-    expect(() => outcomeOf(baseline, pool.questions, broken)).toThrow(RangeError);
+    expect(() => outcomeOf(baseline, questions, broken)).toThrow(RangeError);
   });
 });

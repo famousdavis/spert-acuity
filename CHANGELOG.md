@@ -1,5 +1,17 @@
 # SPERT® Acuity — Changelog
 
+## v0.5.0 (January 1, 2027)
+
+You can now choose your units before you start, and the questions come from a server. For now, they are still test questions and their true values are made up.
+
+### Added
+- **A choice of units.** Before you begin, choose kilometers, meters and °C, or miles, feet and °F. Your choice holds for the whole assessment.
+
+### Changed
+- **Where the questions come from.** The app asks a server for the questions, and for their true values once you ask for your result. Your ranges are never part of that request.
+- **How numbers are written.** The app reads and shows numbers the way your device writes them. On a device set to German, that is 1.200 and 3,5.
+- **Your code.** New codes also hold your choice of units. A code you saved before still works.
+
 ## v0.4.0 (January 1, 2027)
 
 You can now take the Baseline, see your result, and save your answers as a code. For now, the questions are test questions and their true values are made up.

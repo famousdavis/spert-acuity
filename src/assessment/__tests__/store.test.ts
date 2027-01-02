@@ -339,9 +339,9 @@ describe('a tab that was refused, when another tab has stored something since', 
 
   it('copies aside a record it cannot read before it writes its own', () => {
     const [a] = behind();
-    localStorage.setItem(RECORD_KEY, '{"format":2}');
+    localStorage.setItem(RECORD_KEY, '{"format":3}');
     a.answer(key, answer(record, 8, 108));
-    expect(localStorage.getItem(ASIDE_KEY)).toBe('{"format":2}');
+    expect(localStorage.getItem(ASIDE_KEY)).toBe('{"format":3}');
     expect(lows(stored())).toHaveLength(9);
   });
 });
@@ -370,7 +370,7 @@ it('says that it is refused when only the typing has no room', () => {
 });
 
 describe('a stored record that cannot be read', () => {
-  it.each(['not JSON {', '{"format":2}', '{"format":1,"pool":"<b>"}', '""'])('%j is reported and left where it is', (text) => {
+  it.each(['not JSON {', '{"format":3}', '{"format":2,"units":"<b>"}', '""'])('%j is reported and left where it is', (text) => {
     localStorage.setItem(RECORD_KEY, text);
     const store = tab();
     expect(store.get()).toMatchObject({ record: null, unreadable: true });
@@ -379,27 +379,27 @@ describe('a stored record that cannot be read', () => {
   });
 
   it('is copied aside before anything is written in its place', () => {
-    localStorage.setItem(RECORD_KEY, '{"format":2}');
+    localStorage.setItem(RECORD_KEY, '{"format":3}');
     const store = tab();
     store.begin(record);
-    expect(localStorage.getItem(ASIDE_KEY)).toBe('{"format":2}');
+    expect(localStorage.getItem(ASIDE_KEY)).toBe('{"format":3}');
     expect(stored()).toEqual(record);
     expect(store.get().unreadable).toBe(false);
   });
 
   it('is not written over if it cannot be copied aside', () => {
-    localStorage.setItem(RECORD_KEY, '{"format":2}');
+    localStorage.setItem(RECORD_KEY, '{"format":3}');
     const store = tab();
     refuseWrites((name) => name === ASIDE_KEY);
     store.begin(record);
     // Not at the first write, and not at any later one.
     store.answer(key, answer(record, 0));
     store.type(key, record.baseline.questions[1]!, '5', '');
-    expect(localStorage.getItem(RECORD_KEY)).toBe('{"format":2}');
+    expect(localStorage.getItem(RECORD_KEY)).toBe('{"format":3}');
     expect(store.get()).toMatchObject({ refused: true, record: { baseline: { answers: { length: 1 } } } });
     vi.restoreAllMocks();
     store.type(key, record.baseline.questions[1]!, '55', '');
-    expect(localStorage.getItem(ASIDE_KEY)).toBe('{"format":2}');
+    expect(localStorage.getItem(ASIDE_KEY)).toBe('{"format":3}');
     expect(stored()?.baseline.answers).toHaveLength(1);
     expect(store.get()).toMatchObject({ refused: false, unreadable: false });
   });
@@ -413,7 +413,7 @@ describe('a stored record that cannot be read', () => {
   });
 
   it('may be gone by the time something is written, and then nothing is copied', () => {
-    localStorage.setItem(RECORD_KEY, '{"format":2}');
+    localStorage.setItem(RECORD_KEY, '{"format":3}');
     const refusal = refuseWrites();
     const store = tab();
     refusal.mockRestore();

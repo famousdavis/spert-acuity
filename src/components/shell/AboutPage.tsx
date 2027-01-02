@@ -83,7 +83,9 @@ export default function AboutPage({ onOpenChangelog }: { onOpenChangelog: () => 
         <section>
           <h2>Your data and storage</h2>
           <p>
-            <Title /> keeps your answers in this browser, on this device, and sends them to no server.
+            <Title /> keeps your answers in this browser, on this device, and sends them to no server. To show you
+            questions and their true values, it asks a server for them by number. Your ranges are never part of that
+            request.
           </p>
           <p>
             Clearing this site's data deletes your answers. Save your code when the app offers it: the code holds your

@@ -2,11 +2,11 @@
 // Licensed under the GNU General Public License v3.0.
 // See LICENSE file in the project root for full license text.
 
-import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 
 import { takeCodeFromAddress, writeCode } from '../../assessment/code';
 import { deal } from '../../assessment/deal';
-import { ROUND_SIZE, type Pool, type PoolQuestion, type QuestionSource } from '../../assessment/questions';
+import { questionIn, ROUND_SIZE, type Pool, type Question, type QuestionSource, type Units } from '../../assessment/questions';
 import { carryOnAt, dealKey, fitsPool, newRecord, today, type AcuityRecord } from '../../assessment/record';
 import type { Store } from '../../assessment/store';
 
@@ -38,43 +38,63 @@ function stillOpen(step: Step, record: AcuityRecord | null): Step {
 
 export type Loading = 'loading' | 'failed' | null;
 
-/** The questions, asked for only when they are needed, and once: a second caller waits for the same answer. */
+/**
+ * The questions, asked for when the app opens, because every screen of the assessment says so if they are invented. They
+ * are asked for once: a second caller waits for the same answer. Only a screen that needs them says that they are
+ * loading or did not load.
+ */
 function useQuestions(source: QuestionSource) {
   const [pool, setPool] = useState<Pool | null>(null);
   const [loading, setLoading] = useState<Loading>(null);
   const loaded = useRef<Pool | null>(null);
   const asked = useRef<Promise<Pool> | null>(null);
 
-  async function load(): Promise<Pool | null> {
-    if (loaded.current) return loaded.current;
-    setLoading('loading');
+  const fetchOnce = useCallback(async (): Promise<Pool | null> => {
     try {
       asked.current ??= source.questions();
       loaded.current = await asked.current;
       setPool(loaded.current);
-      setLoading(null);
       return loaded.current;
     } catch {
       asked.current = null;
-      setLoading('failed');
       return null;
     }
+  }, [source]);
+
+  useEffect(() => {
+    void fetchOnce();
+  }, [fetchOnce]);
+
+  /** Goes up when the person leaves a screen. What comes of a load begun there is not told on the next one. */
+  const visit = useRef(0);
+  const forget = useCallback(() => {
+    visit.current += 1;
+    setLoading(null);
+  }, []);
+
+  async function load(): Promise<Pool | null> {
+    if (loaded.current) return loaded.current;
+    const begun = visit.current;
+    setLoading('loading');
+    const came = await fetchOnce();
+    if (visit.current === begun) setLoading(came ? null : 'failed');
+    return came;
   }
-  return { pool, loading, load, forgetFailure: () => setLoading(null) };
+  return { pool, loading, load, forget };
 }
 
 /** The flow of the assessment: what is kept, where the person is, and everything a button can do about it. */
 export function useAssessment(source: QuestionSource, store: Store, onStep: () => void) {
   const kept = useSyncExternalStore(store.subscribe, store.get);
   const [wanted, setWanted] = useState<Step>(HOME);
-  const { pool, loading, load, forgetFailure } = useQuestions(source);
+  const { pool, loading, load, forget } = useQuestions(source);
   const { record, typing } = kept;
   const step = stillOpen(wanted, record);
   const moves = useRef(0);
 
   function go(next: Step): void {
     moves.current += 1;
-    forgetFailure();
+    forget();
     setWanted(next);
     onStep();
   }
@@ -86,6 +106,10 @@ export function useAssessment(source: QuestionSource, store: Store, onStep: () =
     return moves.current === before ? loaded : null;
   }
 
+  /** In the units this person chose. Nothing further on knows that there are others. */
+  const units = record?.units;
+  const questions = useMemo(() => units && pool?.questions.map((question) => questionIn(units, question)), [units, pool]);
+
   const misfit = pool !== null && record !== null && !fitsPool(record, pool);
   useEffect(() => {
     if (misfit) store.setAside();
@@ -96,13 +120,15 @@ export function useAssessment(source: QuestionSource, store: Store, onStep: () =
     const look = () => {
       const code = takeCodeFromAddress();
       if (code === null) return;
+      moves.current += 1;
+      forget();
       setWanted({ at: 'restore', code });
       onStep();
     };
     look();
     window.addEventListener('hashchange', look);
     return () => window.removeEventListener('hashchange', look);
-  }, [onStep]);
+  }, [onStep, forget]);
 
   /** Goes to the first open question of a record, or to the end if none is open. */
   function carryOn(from: AcuityRecord): void {
@@ -115,7 +141,8 @@ export function useAssessment(source: QuestionSource, store: Store, onStep: () =
   return {
     kept,
     step,
-    questions: misfit || !pool ? null : pool.questions,
+    questions: misfit ? null : (questions ?? null),
+    invented: pool?.invented === true,
     loading,
     load,
     loadHere,
@@ -131,11 +158,11 @@ export function useAssessment(source: QuestionSource, store: Store, onStep: () =
       void load();
     },
 
-    async begin(): Promise<void> {
+    async begin(chosen: Units): Promise<void> {
       const loaded = await loadHere();
       // Someone who has gone elsewhere while the questions loaded has not begun.
       if (!loaded) return;
-      store.begin(newRecord(loaded.name, deal(loaded.questions), today()));
+      store.begin(newRecord(chosen, deal(loaded.questions), today()));
       const now = store.get().record;
       if (now && now.baseline.finished === null) carryOn(now);
       else go(HOME);
@@ -145,7 +172,7 @@ export function useAssessment(source: QuestionSource, store: Store, onStep: () =
 
     type: (id: string, low: string, high: string) => record && store.type(dealKey(record), id, low, high),
 
-    answer(question: PoolQuestion, lower: number, upper: number): void {
+    answer(question: Question, lower: number, upper: number): void {
       if (step.at !== 'question') return;
       const { index, deal: key } = step;
       if (!store.answer(key, { question: question.id, version: question.version, lower, upper })) return;
