@@ -85,7 +85,10 @@ export default function AboutPage({ onOpenChangelog }: { onOpenChangelog: () => 
           <p>
             <Title /> keeps your answers in this browser, on this device, and sends them to no server.
           </p>
-          <p>Clearing this site's data deletes your answers.</p>
+          <p>
+            Clearing this site's data deletes your answers. Save your code when the app offers it: the code holds your
+            answers, and brings them back in this browser or another one.
+          </p>
         </section>
 
         <section className="sf-about-legal" data-sf="about-legal">

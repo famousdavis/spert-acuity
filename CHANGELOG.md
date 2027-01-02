@@ -1,5 +1,17 @@
 # SPERT® Acuity — Changelog
 
+## v0.4.0 (January 1, 2027)
+
+You can now take the Baseline, see your result, and save your answers as a code. For now, the questions are test questions and their true values are made up.
+
+### Added
+- **The Baseline.** Answer 20 questions with a range for each. You can stop at any time and come back.
+- **Your result.** See how many of your ranges held the true value, your acuity score, and whether your ranges were too narrow or too wide when there is enough evidence.
+- **A code that holds your answers.** Copy it, save it as a file, or copy it as a link. It brings your answers back in this browser or another one.
+
+### Changed
+- **The line beside the app's name.** It now reads "See how well you judge uncertainty, then get better at it".
+
 ## v0.3.0 (January 1, 2027)
 
 SPERT® Acuity now has its home screen, menu and pages, in the same layout as the other SPERT® Suite apps. The assessment itself is not ready yet.

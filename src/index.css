@@ -28,10 +28,62 @@ html { background: var(--sf-page); }
 .local-only { min-width: 0; cursor: default; }
 .local-only:hover { background: var(--sf-page); }
 
+/* A new screen puts the focus on its heading, so that a screen reader and the Tab key start there. The heading is not a
+   control, and a ring round it at every question would say that it is. Every control keeps its ring. */
+.sf-heading:focus-visible { outline: none; }
+
 .home-steps { list-style: decimal; padding-left: 24px; font: 400 14px/20px var(--sf-font); color: var(--sf-text); }
 .home-steps li + li { margin-top: 8px; }
 .home-steps strong { font-weight: 600; color: var(--sf-heading); }
 .home-status { font: 500 14px/20px var(--sf-font); color: var(--sf-heading); }
+
+/* The assessment. No colour here means right or wrong. */
+.btn { min-height: 44px; padding: 8px 16px; border: 1px solid var(--sf-text-muted); border-radius: 6px; cursor: pointer;
+  background: var(--sf-page); color: var(--sf-heading); font: 500 16px/24px var(--sf-font); }
+.btn:hover { background: var(--sf-hover); }
+.btn-main { border-color: var(--sf-accent); background: var(--sf-accent); color: var(--sf-on-accent); }
+.btn-main:hover { background: var(--sf-accent); text-decoration: underline; }
+.btn:focus-visible, .quiet-link:focus-visible, .ask input:focus-visible, .code textarea:focus-visible {
+  outline: 2px solid var(--sf-focus); outline-offset: 2px; }
+.actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 24px; }
+.quiet-link { min-height: 44px; color: var(--sf-link); text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+.home-progress { flex-direction: column; align-items: center; }
+.home-restore { margin-top: 16px; font: 400 16px/24px var(--sf-font); color: var(--sf-text-muted); }
+.news { margin-top: 16px; }
+
+.prose { margin-top: 16px; font: 400 16px/24px var(--sf-font); color: var(--sf-text); }
+.prose > *, .prose [data-acuity] > *, .code > * { max-width: 672px; }
+.prose p + p { margin-top: 12px; }
+.prose h2 { margin-top: 32px; margin-bottom: 8px; font: 600 18px/28px var(--sf-font); color: var(--sf-heading); }
+.prose strong { font-weight: 600; color: var(--sf-heading); }
+.prose .score { font: 600 24px/32px var(--sf-font); color: var(--sf-heading); }
+.prose .small { margin-top: 4px; font-size: 14px; line-height: 20px; color: var(--sf-text-muted); }
+.waiting { margin-top: 16px; font: 400 16px/24px var(--sf-font); color: var(--sf-text); }
+.waiting .btn { margin-top: 16px; }
+
+.ask { max-width: 672px; margin-top: 16px; font: 400 16px/24px var(--sf-font); color: var(--sf-text); }
+.ask-words { font: 600 18px/26px var(--sf-font); color: var(--sf-heading); overflow-wrap: break-word; }
+.ask fieldset { margin-top: 16px; }
+.ask-box { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
+.ask-box label { flex: none; width: 40px; font-weight: 500; }
+.ask-box input { flex: 0 1 200px; width: 0; min-width: 104px; height: 44px; }
+.ask-box input, .code textarea { padding: 8px 12px; border: 1px solid var(--sf-text-muted); border-radius: 6px;
+  background: var(--sf-page); color: var(--sf-heading); font: 400 16px/24px var(--sf-font); }
+.ask-box input[aria-invalid], .code textarea[aria-invalid] { border-width: 2px; border-color: var(--sf-error-text); }
+.ask-echo { min-height: 24px; margin-top: 8px; overflow-wrap: break-word; }
+.ask-problem { margin-top: 8px; font-weight: 500; color: var(--sf-error-text); }
+.ask .actions { margin-top: 8px; }
+
+.code label { display: block; font-weight: 500; }
+.code textarea { display: block; width: 100%; margin-top: 8px; resize: vertical; word-break: break-all; font-family: ui-monospace, monospace; }
+.code .actions { margin-top: 16px; }
+.said { min-height: 24px; margin-top: 8px; }
+
+.rows { list-style: decimal; padding-left: 32px; }
+.rows li { padding: 12px 0; border-top: 1px solid var(--sf-border); }
+.rows .row-words { font-weight: 500; color: var(--sf-heading); }
+.rows p + p { margin-top: 4px; }
+.rows .row-place { font-weight: 600; }
 
 .changelog { margin-top: 16px; font: 400 14px/20px var(--sf-font); color: var(--sf-text); }
 .changelog section { margin-top: 24px; padding-top: 24px; border-top: 1px solid var(--sf-border); }
@@ -66,6 +118,20 @@ html { background: var(--sf-page); }
 
   .sf-empty { padding: 24px 16px; }
   .sf-empty-text, .home-steps, .home-status, .changelog { font-size: 16px; line-height: 24px; }
+
+  /* A heading wraps here instead of ending in "…", and a question gets the room of the menu and the footer. The brand
+     link still leads home. */
+  .sf-heading { white-space: normal; }
+  .app-asking .sf-nav, .app-asking .sf-footer { display: none; }
+  .app-asking .sf-main { padding-top: 8px; }
+  .app-asking .sf-headrow { min-height: 24px; }
+  .app-asking .sf-heading { font-size: 18px; line-height: 24px; }
+  /* With a phone's keyboard up, a question of ordinary length, both boxes and Next fit in the 367 px left of 667. When
+     they do not fit, the margin has the browser scroll far enough for Next to show with the box. */
+  .ask { margin-top: 4px; }
+  .ask-words { font-size: 16px; line-height: 22px; }
+  .ask-box input { scroll-margin-bottom: 150px; }
+  .ask fieldset { margin-top: 8px; }
 
   .sf-footer a, .sf-footer .sf-link { display: inline-block; margin-block: 4px; padding-block: 4px; }
 

@@ -16,6 +16,39 @@ export interface ChangelogEntry {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '0.4.0',
+    date: '2027-01-01',
+    summary: 'You can now take the Baseline, see your result, and save your answers as a code. For now, the questions are test questions and their true values are made up.',
+    sections: [
+      {
+        title: 'Added',
+        items: [
+          {
+            lead: 'The Baseline.',
+            text: 'Answer 20 questions with a range for each. You can stop at any time and come back.',
+          },
+          {
+            lead: 'Your result.',
+            text: 'See how many of your ranges held the true value, your acuity score, and whether your ranges were too narrow or too wide when there is enough evidence.',
+          },
+          {
+            lead: 'A code that holds your answers.',
+            text: 'Copy it, save it as a file, or copy it as a link. It brings your answers back in this browser or another one.',
+          },
+        ],
+      },
+      {
+        title: 'Changed',
+        items: [
+          {
+            lead: "The line beside the app's name.",
+            text: 'It now reads "See how well you judge uncertainty, then get better at it".',
+          },
+        ],
+      },
+    ],
+  },
+  {
     version: '0.3.0',
     date: '2027-01-01',
     summary: 'SPERT® Acuity now has its home screen, menu and pages, in the same layout as the other SPERT® Suite apps. The assessment itself is not ready yet.',
