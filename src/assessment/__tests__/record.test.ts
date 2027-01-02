@@ -119,6 +119,26 @@ describe('fitting the pool', () => {
     expect(swap(['mastery', 'questions'], two)).toBe(false);
   });
 
+  it('refuses a round that is not ten whole lists', () => {
+    // Two lists are halved: each round gets one question of both, and every question still has one place.
+    const [one, two] = [[...baseline.questions], [...mastery.questions]];
+    const nowhereNear = (ids: string[], at: number, id: string) =>
+      [ids[at - 1], ids[at + 1]].every((other) => other?.slice(0, 3) !== id.slice(0, 3));
+    const pair = one.flatMap((a, i) => two.map((b, j) => [i, j, a, b] as const))
+      .find(([i, j, a, b]) => nowhereNear(one, i, b) && nowhereNear(two, j, a))!;
+    [one[pair[0]], two[pair[1]]] = [pair[3], pair[2]];
+    expect(new Set([...one, ...two]).size).toBe(40);
+    const halved = { ...full, baseline: { ...baseline, questions: one }, mastery: { ...mastery, questions: two } };
+    expect(fitsPool(halved, pool)).toBe(false);
+    // And the same inside one round, where no list is in both: a spare list takes the place of two halves.
+    const [x, y] = [baseline.questions[0]!.slice(0, 3), baseline.questions.find((id) => !id.startsWith(baseline.questions[0]!.slice(0, 3)))!.slice(0, 3)];
+    expect(x).not.toBe(y);
+    const halves = baseline.questions.map((id) => (id === `${x}a` ? `${spare[0]}a` : id === `${y}a` ? `${spare[1]}a` : id));
+    const inside = { ...full, baseline: { ...baseline, questions: halves }, spare: spare.slice(2) };
+    expect(new Set(halves).size).toBe(20);
+    expect(fitsPool(inside, pool)).toBe(false);
+  });
+
   it('refuses neighbours from one list', () => {
     const sorted = [...mastery.questions].sort();
     expect(swap(['mastery', 'questions'], sorted)).toBe(false);

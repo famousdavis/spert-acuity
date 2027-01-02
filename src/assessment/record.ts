@@ -3,7 +3,7 @@
 // See LICENSE file in the project root for full license text.
 
 import { isValidRange } from '../scoring/ranges';
-import { hasNeighbours, type Deal } from './deal';
+import { hasNeighbours, LISTS_PER_ROUND, type Deal } from './deal';
 import { isTypable } from './numbers';
 import { ROUND_SIZE, type Pool } from './questions';
 
@@ -93,14 +93,16 @@ export function checkRecord(value: unknown): AcuityRecord | null {
   return { format: FORMAT, pool: value.pool, baseline, mastery, spare };
 }
 
-/** Whether the record's deal is one this pool could have given: whole lists, each in one place, none left out. */
+/** Whether the record's deal is one this pool could have given: ten whole lists in each round, each list in one place, none left out. */
 export function fitsPool(record: AcuityRecord, pool: Pool): boolean {
   const listOf = new Map(pool.questions.map(({ id, list }) => [id, list]));
   const rounds = [record.baseline, record.mastery].map(({ questions }) => questions.map((id) => listOf.get(id)));
-  const dealt = [...rounds.map((lists) => [...new Set(lists)]).flat(), ...record.spare];
+  const inRounds = rounds.map((lists) => [...new Set(lists)]);
+  const dealt = [...inRounds.flat(), ...record.spare];
   return (
     record.pool === pool.name &&
     !rounds.some((lists) => lists.includes(undefined) || hasNeighbours(lists)) &&
+    inRounds.every((lists) => lists.length === LISTS_PER_ROUND) &&
     dealt.length === new Set(dealt).size &&
     dealt.length === new Set(listOf.values()).size &&
     dealt.every((list) => pool.questions.some((question) => question.list === list))

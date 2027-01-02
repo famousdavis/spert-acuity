@@ -62,19 +62,28 @@ export function writeCode({ pool, baseline, mastery, spare }: AcuityRecord): str
   return body + check(body);
 }
 
-/** Takes off what copying adds: spaces, line breaks, characters that cannot be seen, and the address of a link. */
-function bare(text: string): string {
-  const code = text.slice(text.indexOf(IN_ADDRESS) < 0 ? 0 : text.indexOf(IN_ADDRESS) + IN_ADDRESS.length);
-  return code.replace(/[\s\u00ad\u200b-\u200f\u2060]/g, '');
+/** How every code begins, of this version or another. */
+const ANY_START = /ACU\d+Z/g;
+/** A whole code of this version: eight sections, each closed by a Z, and then the check, whose length is known. */
+const WHOLE = new RegExp(`${START}Z(?:[^Z]*Z){7}[0-9a-f]{${CHECK_LENGTH}}`);
+
+/**
+ * Finds the code in what a person pasted: a link, a mail with words and ">" round it, or the code alone. Everything in a
+ * code is a letter or a digit, so whatever else stands in it came from copying. Null if there is none, or more than one.
+ */
+function find(text: string): string | null {
+  const letters = text.replace(/[^0-9A-Za-z]/g, '');
+  if (letters.match(ANY_START)?.length !== 1) return null;
+  return WHOLE.exec(letters)?.[0] ?? null;
 }
 
 /** Reads a code from anywhere. Gives the record it holds, checked field by field, or null. */
 export function readCode(text: string): AcuityRecord | null {
   if (text.length > 10 * MOST_CHARACTERS) return null;
-  const code = bare(text);
-  if (code.length > MOST_CHARACTERS || check(code.slice(0, -CHECK_LENGTH)) !== code.slice(-CHECK_LENGTH)) return null;
-  const [start, pool, started = '', finished = '', baseline, mastery, spare, answers] = code.split('Z');
-  if (start !== START) return null;
+  const code = find(text);
+  if (code === null || code.length > MOST_CHARACTERS) return null;
+  if (check(code.slice(0, -CHECK_LENGTH)) !== code.slice(-CHECK_LENGTH)) return null;
+  const [, pool, started = '', finished = '', baseline, mastery, spare, answers] = code.split('Z');
   const questions = readList(baseline);
   const record = checkRecord({
     format: FORMAT,

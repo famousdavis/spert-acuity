@@ -54,6 +54,26 @@ describe('writing and reading a code', () => {
     expect(readCode(wrapped)).toEqual(full);
   });
 
+  const link = linkTo(code, { origin: 'https://example.test', pathname: '/' });
+  it.each([
+    ['words before it', `Here is my code: ${code}`],
+    ['words after it', `${code} Thanks, and see you on the 8th`],
+    ['a full stop after it', `${code}.`],
+    ['quotation marks', `\u201c${code}\u201d`],
+    ['brackets', `<${code}>`],
+    ['a link and words', `Open ${link} to carry on. Zoe`],
+    ['mail quoting', `On Friday Zack wrote:\n> ${code.replace(/.{70}/g, '$&\n> ')}\n> Thanks`],
+  ])('finds it among other text: %s', (_, text) => {
+    expect(readCode(text)).toEqual(full);
+  });
+
+  it('does not choose between two codes', () => {
+    const other = writeCode(recordWith(20, random));
+    for (const text of [`${code}\n${other}`, `Mine: ${code}, and the old one: ${other}`, `${code} ${other.replace('ACU1', 'ACU2')}`]) {
+      expect(readCode(text)).toBeNull();
+    }
+  });
+
   it('can be read from a whole link', () => {
     const link = linkTo(code, { origin: 'https://example.test', pathname: '/' });
     expect(link).toBe(`https://example.test/#code=${code}`);
@@ -75,6 +95,20 @@ describe('a damaged code', () => {
       attempt(before);
       attempt(before + after);
       attempt(one.slice(0, i) + after.slice(0, 1) + here + after.slice(1));
+    }
+    expect(accepted).toEqual([]);
+  }, 60_000);
+
+  it('is refused with words around it too', () => {
+    const one = codes[0]!;
+    const accepted: string[] = [];
+    for (let i = 0; i < one.length; i += 1) {
+      const [before, here, after] = [one.slice(0, i), one[i]!, one.slice(i + 1)];
+      const damaged = [...ALPHABET].filter((other) => other !== here).map((other) => before + other + after);
+      // What is cut off is followed by a word that cannot be taken for the lost end.
+      for (const bad of [...damaged, before, before + after]) {
+        if (readCode(`My code: ${bad} . Yours`)) accepted.push(bad);
+      }
     }
     expect(accepted).toEqual([]);
   }, 60_000);
