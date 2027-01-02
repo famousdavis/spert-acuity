@@ -117,6 +117,29 @@ describe('the choice of units', () => {
   });
 });
 
+describe('a temperature that can be below zero in °C and not in °F', () => {
+  /** A Baseline that opens on it. */
+  const opening = (units: Units) => {
+    for (let seed = 0; ; seed += 1) {
+      const record = recordWith(0, seeded(seed), false, units);
+      if (record.baseline.questions[0] === 't31a') return record;
+    }
+  };
+
+  it.each([
+    ['metric', 'text', 'Question 2 of 20', ''],
+    ['us', 'decimal', 'Question 1 of 20', 'Your low number must be above zero.'],
+  ] as const)('%s: has the keyboard and the limit of its own units', async (units, keyboard, then, problem) => {
+    localStorage.setItem(RECORD_KEY, JSON.stringify(opening(units)));
+    await open();
+    await press('Continue the Baseline');
+    expect(box('Low').inputMode).toBe(keyboard);
+    await answer(-5, 20);
+    expect(heading()).toBe(then);
+    expect(alerts()).toBe(problem);
+  });
+});
+
 describe('the whole way, through the functions themselves', () => {
   it.each(['metric', 'us'] as const)('a sitting in %s units sends 20 ids once, and nothing else ever', async (units) => {
     vi.stubEnv(SETTING, writeSetting(inventedPool));
