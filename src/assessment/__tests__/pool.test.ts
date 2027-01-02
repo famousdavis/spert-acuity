@@ -177,6 +177,7 @@ it.each([
   ['19', (ids: string[]) => ids.slice(1), false],
   ['21', (ids: string[]) => [...ids, 't11a'], false],
   ['one twice', (ids: string[]) => [...ids.slice(1), ids[1]], false],
+  ['21, with one twice', (ids: string[]) => [...ids, ids[1]], false],
   ['a number among them', (ids: string[]) => [...ids.slice(1), 5], false],
   ['something like a list', (ids: string[]) => ({ ...ids, length: 20 }), false],
 ])('%s: 20 different ids are %s', (_, change, good) => {
