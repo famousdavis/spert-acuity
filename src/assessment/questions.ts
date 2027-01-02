@@ -23,6 +23,8 @@ export interface PoolQuestion {
   separators: boolean;
   /** Whether an answer of zero or less makes no sense. */
   aboveZero: boolean;
+  /** Whether a sensible answer can lie below zero, so that the keyboard must have a minus. Zero itself needs none. */
+  belowZero: boolean;
 }
 
 export interface Pool {

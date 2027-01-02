@@ -31,8 +31,16 @@ describe('the invented pool', () => {
 
   it('gives the questions without a true value, a span or a scale', () => {
     expect([...new Set(pool.questions.flatMap((question) => Object.keys(question)))].sort()).toEqual([
-      'aboveZero', 'id', 'list', 'separators', 'unitAfter', 'unitBeside', 'version', 'words',
+      'aboveZero', 'belowZero', 'id', 'list', 'separators', 'unitAfter', 'unitBeside', 'version', 'words',
     ]);
+  });
+
+  it('calls for a minus in degrees Fahrenheit alone, and allows none at all of a percentage', () => {
+    const units = (holds: (question: (typeof pool.questions)[number]) => boolean) => [
+      ...new Set(pool.questions.filter(holds).map(({ unitBeside }) => unitBeside)),
+    ];
+    expect(units(({ belowZero }) => belowZero)).toEqual(['degrees Fahrenheit']);
+    expect(units(({ aboveZero }) => !aboveZero).sort()).toEqual(['degrees Fahrenheit', 'percent']);
   });
 
   it('gives true values that can be scored and typed, and that fit what a person may answer', async () => {

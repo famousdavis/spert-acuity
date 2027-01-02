@@ -9,10 +9,16 @@ import { checkIds, type Pool, type PoolQuestion, type QuestionSource, type TrueV
  * Made-up questions for building and testing the app. Every place, person and number here is invented, and none of it
  * comes from the questions a person will be asked.
  */
-type Unit = Pick<PoolQuestion, 'unitBeside' | 'unitAfter' | 'separators' | 'aboveZero'>;
+type Unit = Pick<PoolQuestion, 'unitBeside' | 'unitAfter' | 'separators' | 'aboveZero' | 'belowZero'>;
 
-const unit = (words: string): Unit => ({ unitBeside: words, unitAfter: words, separators: true, aboveZero: true });
-const YEAR: Unit = { unitBeside: 'year', unitAfter: '', separators: false, aboveZero: true };
+const unit = (words: string): Unit => ({
+  unitBeside: words,
+  unitAfter: words,
+  separators: true,
+  aboveZero: true,
+  belowZero: false,
+});
+const YEAR: Unit = { ...unit('year'), unitAfter: '', separators: false };
 const AGE = unit('years of age');
 const FEET = unit('feet');
 const MILES = unit('miles');
@@ -21,7 +27,7 @@ const PEOPLE = unit('million people');
 /** None at all is a share too. */
 const PERCENT: Unit = { ...unit('percent'), aboveZero: false };
 const DOLLARS = unit('US dollars');
-const DEGREES: Unit = { ...unit('degrees Fahrenheit'), aboveZero: false };
+const DEGREES: Unit = { ...unit('degrees Fahrenheit'), aboveZero: false, belowZero: true };
 const METERS = unit('meters');
 const POINTS = unit('points');
 const ACRES = unit('thousand acres');

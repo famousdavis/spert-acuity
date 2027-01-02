@@ -64,7 +64,7 @@ function Box({ name, question, value, wrong, onChange, onKeyDown }: BoxProps) {
         id={id}
         type="text"
         // An iPhone's number pad has no minus, so a question that can go below zero gets the full keyboard.
-        inputMode={question.aboveZero ? 'decimal' : 'text'}
+        inputMode={question.belowZero ? 'text' : 'decimal'}
         enterKeyHint="next"
         autoComplete="off"
         autoCorrect="off"

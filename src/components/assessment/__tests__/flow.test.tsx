@@ -304,13 +304,20 @@ describe('the boxes', () => {
   });
 
   it.each([
-    [true, 'decimal'],
-    [false, 'text'],
-  ])('above zero %s: get the keyboard "%s", because the number pad of an iPhone has no minus', async (aboveZero, mode) => {
-    await openWith({ aboveZero });
+    ['above zero only', { aboveZero: true, belowZero: false }, 'decimal', '0', 1],
+    ['zero and up', { aboveZero: false, belowZero: false }, 'decimal', '0', 2],
+    ['below zero too', { aboveZero: false, belowZero: true }, 'text', '-3', 2],
+  ] as const)('%s: get the keyboard that fits, because the number pad of an iPhone has no minus', async (_, look, mode, low, next) => {
+    await openWith(look);
     expect([box('Low').inputMode, box('High').inputMode]).toEqual([mode, mode]);
+    await answer(low, '5');
+    expect(heading()).toBe(`Question ${next} of 20`);
+  });
+
+  it('take a minus typed where none is needed, as on a computer', async () => {
+    await openWith({ aboveZero: false, belowZero: false });
     await answer('-3', '5');
-    expect(heading()).toBe(aboveZero ? 'Question 1 of 20' : 'Question 2 of 20');
+    expect(stored().baseline.answers[0]).toMatchObject({ lower: -3, upper: 5 });
   });
 
   it.each([
