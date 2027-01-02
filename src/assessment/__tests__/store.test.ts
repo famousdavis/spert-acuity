@@ -290,9 +290,12 @@ describe('a stored record that cannot be read', () => {
     expect(stored()).toEqual(next);
   });
 
-  it('drops typing that cannot be read, and keeps the record', () => {
+  it.each([
+    ['cannot be read', () => localStorage.setItem(TYPING_KEY, '{"broken')],
+    ['is gone', () => localStorage.removeItem(TYPING_KEY)],
+  ])('keeps the record when the typing %s', (_, spoil) => {
     tab().begin(record);
-    localStorage.setItem(TYPING_KEY, '{"broken');
+    spoil();
     expect(createStore().get()).toEqual({ record, typing: {}, refused: false, unreadable: false });
   });
 });
