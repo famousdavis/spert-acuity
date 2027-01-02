@@ -93,6 +93,7 @@ describe('the second call', () => {
   it.each<[string, () => Promise<Response>]>([
     ['19 ids', () => second(ids.slice(1))],
     ['21 ids', () => second([...ids, 't11a'])],
+    ['21 ids with one twice', () => second([...ids, ids[1]])],
     ['one id twice', () => second([...ids.slice(1), ids[1]])],
     ['an unknown id', () => second([...ids.slice(1), 't99a'])],
     ['a real id', () => second([...ids.slice(1), 'r001'])],
@@ -140,6 +141,8 @@ describe('both calls', () => {
   });
 
   const damaged = inventedPool.questions.map((question, i) => (i === 7 ? { ...question, us: { ...question.us, trueValue: '987654.25' } } : question));
+  /** JavaScript's own message about this quotes it, number and all. */
+  const QUOTED = '[987654.25,x]';
   const pack = (value: string) => gzipSync(value).toString('base64url');
   const FAULTY: [string, string | undefined][] = [
     ['missing', undefined],
@@ -147,7 +150,7 @@ describe('both calls', () => {
     ['not packed', JSON.stringify(inventedPool)],
     ['cut short', text.slice(0, -20)],
     ['with a letter changed', `${text.slice(0, 900)}${text[900] === 'A' ? 'B' : 'A'}${text.slice(901)}`],
-    ['not JSON inside, next to a true value', pack('{"trueValue":987654.25,,}')],
+    ['not JSON inside, next to a true value', pack(QUOTED)],
     ['a pool with one fault', pack(JSON.stringify({ ...inventedPool, questions: damaged }))],
     ['far too large', pack(' '.repeat(3_000_000))],
   ];
@@ -164,7 +167,7 @@ describe('both calls', () => {
 
   it('were given a planted value in those settings, which reading them shows', () => {
     expect(checkFullPool({ ...inventedPool, questions: damaged }).problems).toEqual(['t04b: us.trueValue']);
-    expect(() => JSON.parse('{"trueValue":987654.25,,}')).toThrow();
+    expect(() => JSON.parse(QUOTED)).toThrow(/987654\.25/);
   });
 });
 

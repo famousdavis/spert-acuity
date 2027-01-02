@@ -27,6 +27,9 @@ const changed = (id: string, change: (line: Line) => void) => {
 const realLines = structuredClone(lines).map(({ invented: _, ...line }, i) => ({ ...line, id: `r${String(i + 1).padStart(3, '0')}` })) as Line[];
 for (const line of realLines) for (const side of [line.us, line.metric]) side.trueValue = Number((side.trueValue as number).toFixed(2));
 
+/** JavaScript's own message about this line quotes it, number and all. */
+const QUOTED = '[987654.25,x]';
+
 let said: string[];
 let copied: string[];
 const files: Record<string, string> = {};
@@ -67,7 +70,7 @@ describe('the question file', () => {
   });
 
   it.each<[string, string, string]>([
-    ['a line that is no JSON', `${inventedFile}{"trueValue":987654.25,,}\n`, 'line 67: not one JSON object'],
+    ['a line that is no JSON', `${inventedFile}${QUOTED}\n`, 'line 67: not one JSON object'],
     ['a line that is a list', `[987654.25]\n${inventedFile}`, 'line 1: not one JSON object'],
     ['a misspelt status', changed('t07a', (line) => (line.status = 'retierd')), 'question 13: status'],
     ['no status', changed('t07a', (line) => delete (line as Partial<Line>).status), 'question 13: status'],
@@ -86,6 +89,10 @@ describe('the question file', () => {
     expect(pool).toBeNull();
     expect(problems).toContain(problem);
     expect(problems.join()).not.toContain('987654');
+  });
+
+  it('was given a line there that an error would have quoted', () => {
+    expect(() => JSON.parse(QUOTED)).toThrow(/987654\.25/);
   });
 
   it('has a fingerprint that knows every field, and not the order of the questions', () => {
