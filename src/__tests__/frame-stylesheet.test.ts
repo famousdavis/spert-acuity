@@ -53,11 +53,12 @@ describe('the narrow layout', () => {
     expect(Number(limit)).toBeGreaterThan(FRAME_FROM - 1);
   });
 
-  it('is the only place that overrides the frame, apart from the two title ramps', () => {
+  it('is the only place that overrides the frame, apart from the two title ramps and the ring of a heading', () => {
     expect(narrow.body).toContain('.sf-tagline');
     const selectors = [...outside.matchAll(/([^{};]+)\{/g)].map((m) => m[1]!.trim());
     expect(selectors.length).toBeGreaterThan(5);
-    expect(selectors.filter((selector) => selector.includes('sf-'))).toEqual([]);
+    expect(selectors.filter((selector) => selector.includes('sf-'))).toEqual(['.sf-heading:focus-visible']);
+    expect(outside).toContain('.sf-heading:focus-visible { outline: none; }');
     expect(outside.match(/--[\w-]+(?=\s*:)/g)).toEqual(['--app-grad-light', '--app-grad-dark']);
   });
 

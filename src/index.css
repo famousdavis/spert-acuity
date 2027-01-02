@@ -28,6 +28,10 @@ html { background: var(--sf-page); }
 .local-only { min-width: 0; cursor: default; }
 .local-only:hover { background: var(--sf-page); }
 
+/* A new screen puts the focus on its heading, so that a screen reader and the Tab key start there. The heading is not a
+   control, and a ring round it at every question would say that it is. Every control keeps its ring. */
+.sf-heading:focus-visible { outline: none; }
+
 .home-steps { list-style: decimal; padding-left: 24px; font: 400 14px/20px var(--sf-font); color: var(--sf-text); }
 .home-steps li + li { margin-top: 8px; }
 .home-steps strong { font-weight: 600; color: var(--sf-heading); }
