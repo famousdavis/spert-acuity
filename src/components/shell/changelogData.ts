@@ -16,6 +16,39 @@ export interface ChangelogEntry {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '0.5.0',
+    date: '2027-01-01',
+    summary: 'You can now choose your units before you start, and the questions come from a server. For now, they are still test questions and their true values are made up.',
+    sections: [
+      {
+        title: 'Added',
+        items: [
+          {
+            lead: 'A choice of units.',
+            text: 'Before you begin, choose kilometers, meters and °C, or miles, feet and °F. Your choice holds for the whole assessment.',
+          },
+        ],
+      },
+      {
+        title: 'Changed',
+        items: [
+          {
+            lead: 'Where the questions come from.',
+            text: 'The app asks a server for the questions, and for their true values once you ask for your result. Your ranges are never part of that request.',
+          },
+          {
+            lead: 'How numbers are written.',
+            text: 'The app reads and shows numbers the way your device writes them. On a device set to German, that is 1.200 and 3,5.',
+          },
+          {
+            lead: 'Your code.',
+            text: 'New codes also hold your choice of units. A code you saved before still works.',
+          },
+        ],
+      },
+    ],
+  },
+  {
     version: '0.4.0',
     date: '2027-01-01',
     summary: 'You can now take the Baseline, see your result, and save your answers as a code. For now, the questions are test questions and their true values are made up.',
